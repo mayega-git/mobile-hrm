@@ -45,7 +45,7 @@ export const ROLE_TABS: Partial<Record<RoleSlug, RoleTab[]>> = {
     home('dashboard'),
     tab('kpi', '/kpi', 'kpi', 'pulse-outline'),
     tab('employees', '/employees', 'employees', 'people-outline'),
-    tab('recruitment', '/recruitment', 'recruitment', 'person-add-outline'),
+    tab('recruitment', '/recruitment', 'recruitment', 'person-add-outline', 'Recrut.'),
     MORE,
   ],
 };
