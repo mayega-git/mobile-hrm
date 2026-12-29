@@ -58,7 +58,7 @@ describe('smoke tests', () => {
     await renderWithProviders(<LoginPreviewScreen />);
 
     expect(screen.getByTestId('sso-sign-in')).toBeTruthy();
-    expect(screen.getByTestId('sso-create')).toBeTruthy();
+    expect(screen.queryByTestId('sso-create')).toBeNull();
     // Password, second factor, organisation and invitation all belong to the portal.
     for (const gone of ['login-email-input', 'login-password-input', 'accept-invitation-btn', 'bff-url-input']) {
       expect(screen.queryByTestId(gone)).toBeNull();
