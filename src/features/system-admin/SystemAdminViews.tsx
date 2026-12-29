@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { router, type Href } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { EmployeeInviteModal } from '@/features/admin/components/EmployeeInviteModal';
 import { useSession } from '@/features/auth';
@@ -33,22 +33,29 @@ function LinkCard({ label, onPress, testID }: { label: string; onPress: () => vo
   );
 }
 
-function Page({ testID, title, back, children }: { testID: string; title: string; back?: boolean; children: React.ReactNode }) {
+function Page({ testID, title, subtitle, back, children }: { testID: string; title: string; subtitle?: string; back?: boolean; children: React.ReactNode }) {
   const headerActions = useActorHeaderActions();
   const tx = useTx();
   return (
     <ScreenFrame testID={testID}>
       <BrandHeader title={tx(title)} {...(back ? { onBack: goBack } : headerActions)} />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        {subtitle ? <Text style={styles.sub}>{tx(subtitle)}</Text> : null}
         {children}
       </ScrollView>
     </ScreenFrame>
   );
 }
 
-function AuditRows({ limit }: { limit?: number }) {
-  const { auditLogs } = useAdminData();
+function Loading() {
   const tx = useTx();
+  return <ActivityIndicator accessibilityLabel={tx('Chargement')} color={colors.primary} />;
+}
+
+function AuditRows({ limit }: { limit?: number }) {
+  const { auditLogs, loading } = useAdminData();
+  const tx = useTx();
+  if (loading.includes('audit')) return <Loading />;
   if (auditLogs.length === 0) return <Text style={styles.sub}>{tx('Aucune activité récente.')}</Text>;
   return (
     <>
@@ -66,22 +73,23 @@ function AuditRows({ limit }: { limit?: number }) {
 }
 
 export function SystemAdminSupervisionView() {
-  const { invitationRequests, roleAssignments, managementAccounts, employeeCount } = useAdminData();
+  const { invitationRequests, roleAssignments, managementAccounts, employeeCount, loading } = useAdminData();
   
   const tx = useTx();
   const pending = invitationRequests.filter((r) => r.status === 'PENDING_ADMIN_VALIDATION').length;
   const assigned = roleAssignments.filter((r) => r.holders.length > 0).length;
 
   return (
-    <Page testID="sysadmin-supervision-screen" title="Supervision">
+    <Page testID="sysadmin-supervision-screen" title="Supervision" subtitle="Vue d'ensemble de la gouvernance HRM & Paie de votre organisation.">
       <HeroDarkCard>
-        <InfoRow label={tx('Effectif')} value={String(employeeCount)} highlight />
-        <InfoRow label={tx('Comptes de gestion')} value={String(managementAccounts.length)} />
-        <InfoRow label={tx('Fonctions pourvues')} value={`${assigned} / ${roleAssignments.length}`} />
-        <InfoRow label={tx('Invitations à valider')} value={String(pending)} />
+        <InfoRow label={tx('Effectif')} value={loading.includes('employees') ? '—' : String(employeeCount)} highlight />
+        <InfoRow label={tx('Comptes de gestion')} value={loading.includes('accounts') ? '—' : String(managementAccounts.length)} />
+        <InfoRow label={tx('Fonctions pourvues')} value={loading.includes('roles') ? '—' : `${assigned} / ${roleAssignments.length}`} />
+        <InfoRow label={tx('Invitations à valider')} value={loading.includes('invitations') ? '—' : String(pending)} />
       </HeroDarkCard>
       <WhiteCard>
         <Text style={styles.title}>{tx('Couverture des fonctions')}</Text>
+        {loading.includes('roles') ? <Loading /> : null}
         {roleAssignments.map((r) => (
           <InfoRow key={r.roleId} label={tx(r.name)} value={r.holders[0]?.fullName ?? tx('Vacant')} highlight={r.holders.length === 0} />
         ))}
@@ -97,12 +105,13 @@ export function SystemAdminSupervisionView() {
 }
 
 export function SystemAdminUsersView() {
-  const { managementAccounts } = useAdminData();
+  const { managementAccounts, loading } = useAdminData();
   const tx = useTx();
+  const waiting = loading.includes('accounts');
   return (
-    <Page testID="sysadmin-users-screen" title="Utilisateurs">
-      <Text style={styles.sub}>{tx('Comptes disposant d’une fonction de gestion.')}</Text>
-      {managementAccounts.length === 0 ? <Text style={styles.sub}>{tx('Aucun compte de gestion pour l’instant.')}</Text> : null}
+    <Page testID="sysadmin-users-screen" title="Comptes de gestion" subtitle="Comptes disposant d’une fonction de gestion. Aucun compte n’est créé ici : attribuez les fonctions aux membres déjà invités.">
+      {waiting ? <Loading /> : null}
+      {!waiting && managementAccounts.length === 0 ? <Text style={styles.sub}>{tx('Aucun compte de gestion pour l’instant.')}</Text> : null}
       {managementAccounts.map((account) => (
         <WhiteCard key={account.userId}>
           <View style={styles.rowBetween}>
@@ -130,8 +139,7 @@ export function SystemAdminAccountsView() {
     approveAndInviteRequest,
     rejectInvitationRequest,
     resendMembershipInvitation,
-    cancelMembershipInvitation,
-  } = useAdminData();
+    cancelMembershipInvitation, loading } = useAdminData();
   const tx = useTx();
   const [inviteOpen, setInviteOpen] = useState(false);
   const report = (outcome: ActionOutcome) => {
@@ -165,6 +173,8 @@ export function SystemAdminAccountsView() {
             { id: 'memberships', label: tx('Invitations'), count: memberships.length },
           ]}
         />
+
+        {loading.includes('invitations') ? <Loading /> : null}
 
         {feedback ? (
           <WhiteCard style={feedback.ok ? styles.okCard : styles.errCard}>
@@ -257,13 +267,13 @@ export function SystemAdminAccountsView() {
 }
 
 export function SystemAdminRolesView() {
-  const { roleAssignments, provisionDefaultRoles } = useAdminData();
+  const { roleAssignments, provisionDefaultRoles, loading } = useAdminData();
   const tx = useTx();
   const [shown, setShown] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <Page testID="sysadmin-roles-screen" title="Rôles et accès">
+    <Page testID="sysadmin-roles-screen" title="Attribution des fonctions" subtitle="Désignez qui occupe chaque fonction de gestion. Une fonction ne peut être tenue que par un seul compte à la fois.">
       {message ? <Text style={styles.title}>{tx(message)}</Text> : null}
       <PrimaryButton
         testID="provision-roles"
@@ -275,7 +285,8 @@ export function SystemAdminRolesView() {
           })
         }
       />
-      {roleAssignments.length === 0 ? <Text style={styles.sub}>{tx('Aucun rôle disponible')}</Text> : null}
+      {loading.includes('roles') ? <Loading /> : null}
+      {!loading.includes('roles') && roleAssignments.length === 0 ? <Text style={styles.sub}>{tx('Aucun rôle disponible')}</Text> : null}
       {roleAssignments.map((r) => (
         <WhiteCard key={r.roleId}>
           <Text style={styles.title}>{tx(r.name)}</Text>
@@ -304,7 +315,7 @@ export function SystemAdminRolesView() {
 }
 
 export function SystemAdminRoleView({ roleId }: { roleId: string }) {
-  const { roleAssignments, managementAccounts, assignRoleToAccount, revokeRole } = useAdminData();
+  const { roleAssignments, managementAccounts, assignRoleToAccount, revokeRole, loading } = useAdminData();
   const tx = useTx();
   const [message, setMessage] = useState<{ ok: boolean; message: string } | null>(null);
   const [search, setSearch] = useState('');
@@ -322,6 +333,7 @@ export function SystemAdminRoleView({ roleId }: { roleId: string }) {
           {tx(message.message)}
         </Text>
       ) : null}
+      {loading.includes('roles') || loading.includes('accounts') ? <Loading /> : null}
       {role?.holders.map((holder) => (
         <WhiteCard key={holder.userId}>
           <Text style={styles.title}>{holder.fullName}</Text>
@@ -384,7 +396,7 @@ export function SystemAdminMoreView() {
 
 export function SystemAdminAuditView() {
   return (
-    <Page testID="sysadmin-audit-screen" title="Journal d’audit" back>
+    <Page testID="sysadmin-audit-screen" title="Audit" subtitle="Dernières actions d’administration." back>
       <WhiteCard>
         <AuditRows />
       </WhiteCard>

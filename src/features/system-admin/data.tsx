@@ -56,7 +56,12 @@ export type ActionResult = { ok: true; message: string } | { ok: false; errorCod
 /** Every action answers once the server has accepted or refused it. */
 export type ActionOutcome = Promise<ActionResult>;
 
+export type AdminBlock = 'employees' | 'invitations' | 'accounts' | 'roles' | 'audit';
+const BLOCKS: AdminBlock[] = ['employees', 'invitations', 'accounts', 'roles', 'audit'];
+
 type AdminData = {
+  /** Blocks still waiting for their first answer: show a spinner, never a zero. */
+  loading: AdminBlock[];
   employeeCount: number;
   invitationRequests: InvitationRequest[];
   memberships: Membership[];
@@ -77,6 +82,7 @@ type AdminContext = AdminData & {
 };
 
 const EMPTY: AdminData = {
+  loading: [],
   employeeCount: 0,
   invitationRequests: [],
   memberships: [],
@@ -87,63 +93,69 @@ const EMPTY: AdminData = {
 
 type Row = Record<string, unknown>;
 
-async function load(session: MobileSession, baseUrl: string): Promise<AdminData> {
+type Publish = (block: AdminBlock, part: Partial<AdminData>) => void;
+
+/** Each block is published as soon as it answers: the slowest one (the functions) no longer hides the rest. */
+async function load(session: MobileSession, baseUrl: string, publish: Publish): Promise<void> {
   const perms = session.user.permissions;
   const isAdmin = hasPermission(perms, HRM_PERMISSIONS.TENANT_ADMIN);
-  const canRoles = hasPermission(perms, [HRM_PERMISSIONS.ADMIN_ROLES_READ]);
+  const canRoles = hasPermission(perms, HRM_PERMISSIONS.ADMIN_ROLES_READ) || isAdmin;
   const canAudit = hasPermission(perms, HRM_PERMISSIONS.ADMIN_AUDIT_READ);
-  if (!isAdmin && !canRoles && !canAudit) return EMPTY;
+  const allowed = isAdmin || canRoles || canAudit;
 
   // One refused or failing source leaves its own block empty, not the whole screen.
-  const get = <T,>(allowed: boolean, path: string, fallback: T) =>
-    allowed ? apiRequest<T>(path, { method: 'GET', baseUrl }).catch(() => fallback) : Promise.resolve(fallback);
+  const block = async <T,>(name: AdminBlock, permitted: boolean, path: string, fallback: T, map: (value: T) => Partial<AdminData>) => {
+    const value = permitted ? await apiRequest<T>(path, { method: 'GET', baseUrl }).catch(() => fallback) : fallback;
+    publish(name, map(value));
+  };
 
-  const [employees, invitations, accounts, roles, audit] = await Promise.all([
-    get<Row[]>(hasPermission(perms, HRM_PERMISSIONS.EMPLOYEE_READ), '/api/hrm/employees', []),
-    get<{ requests: InvitationRequest[]; memberships: Membership[] } | null>(isAdmin, '/api/admin/employees', null),
-    get<Row[]>(canRoles, '/api/admin/management-accounts', []),
-    get<{ functions: Row[] } | null>(canRoles, '/api/admin/role-assignments', null),
-    get<Row[]>(canAudit, '/api/admin/audit?limit=30', []),
-  ]);
-
-  return {
-    employeeCount: employees.length,
-    invitationRequests: invitations?.requests ?? [],
-    memberships: invitations?.memberships ?? [],
-    managementAccounts: accounts.map((a) => {
-      const functions = (a.functions as { code?: string; name?: string }[] | undefined) ?? [];
-      return {
-        userId: String(a.id),
-        fullName: String(a.username ?? a.email ?? ''),
-        email: String(a.email ?? ''),
-        functionCode: functions[0]?.code ?? 'EMPLOYEE',
-        functionNames: functions.map((f) => String(f.name ?? f.code ?? '')),
-        status: String(a.status ?? ''),
-        forcePasswordChange: Boolean(a.forcePasswordChange),
-        createdAt: a.createdAt ? String(a.createdAt).slice(0, 10) : '',
-      };
-    }),
-    roleAssignments: (roles?.functions ?? []).map((f) => ({
-      roleId: String(f.roleId),
-      code: String(f.code),
-      name: String(f.roleName ?? f.code),
-      description: String(f.code ?? ''),
-      multiple: Boolean(f.multiple),
-      permissions: ((f.permissions as unknown[]) ?? []).map(String),
-      holders: ((f.holders as Row[]) ?? []).map((h) => ({
-        userId: String(h.userId),
-        fullName: String(h.username ?? h.email ?? ''),
-        email: String(h.email ?? ''),
+  await Promise.all([
+    block<Row[]>('employees', allowed && hasPermission(perms, HRM_PERMISSIONS.EMPLOYEE_READ), '/api/hrm/employees', [], (rows) => ({
+      employeeCount: rows.length,
+    })),
+    block<{ requests: InvitationRequest[]; memberships: Membership[] } | null>('invitations', isAdmin, '/api/admin/employees', null, (value) => ({
+      invitationRequests: value?.requests ?? [],
+      memberships: value?.memberships ?? [],
+    })),
+    block<Row[]>('accounts', canRoles, '/api/admin/management-accounts', [], (accounts) => ({
+      managementAccounts: accounts.map((a) => {
+        const functions = (a.functions as { code?: string; name?: string }[] | undefined) ?? [];
+        return {
+          userId: String(a.id),
+          fullName: String(a.username ?? a.email ?? ''),
+          email: String(a.email ?? ''),
+          functionCode: functions[0]?.code ?? 'EMPLOYEE',
+          functionNames: functions.map((f) => String(f.name ?? f.code ?? '')),
+          status: String(a.status ?? ''),
+          forcePasswordChange: Boolean(a.forcePasswordChange),
+          createdAt: a.createdAt ? String(a.createdAt).slice(0, 10) : '',
+        };
+      }),
+    })),
+    block<{ functions: Row[] } | null>('roles', canRoles, '/api/admin/role-assignments', null, (roles) => ({
+      roleAssignments: (roles?.functions ?? []).map((f) => ({
+        roleId: String(f.roleId),
+        code: String(f.code),
+        name: String(f.roleName ?? f.code),
+        description: String(f.code ?? ''),
+        multiple: Boolean(f.multiple),
+        permissions: ((f.permissions as unknown[]) ?? []).map(String),
+        holders: ((f.holders as Row[]) ?? []).map((h) => ({
+          userId: String(h.userId),
+          fullName: String(h.username ?? h.email ?? ''),
+          email: String(h.email ?? ''),
+        })),
       })),
     })),
-    // The BFF already words each entry: what happened, and who did it.
-    auditLogs: audit.map((a, index) => ({
-      id: String(a.id ?? index),
-      action: String(a.summary ?? 'Action d’administration'),
-      actor: String(a.actorName ?? 'Système'),
-      createdAt: a.occurredAt ? formatDateTime(String(a.occurredAt)) : '',
+    block<Row[]>('audit', canAudit, '/api/admin/audit?limit=30', [], (audit) => ({
+      auditLogs: audit.map((a, index) => ({
+        id: String(a.id ?? index),
+        action: String(a.summary ?? 'Action d’administration'),
+        actor: String(a.actorName ?? 'Système'),
+        createdAt: a.occurredAt ? formatDateTime(String(a.occurredAt)) : '',
+      })),
     })),
-  };
+  ]);
 }
 
 const Context = createContext<AdminContext | null>(null);
@@ -154,12 +166,17 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
   const owner = session?.user.userId ?? '';
   // Kept with its owner so that one account never sees what another one loaded.
   const [loaded, setLoaded] = useState<{ owner: string; data: AdminData }>({ owner: '', data: EMPTY });
-  const data = loaded.owner === owner ? loaded.data : EMPTY;
+  const data = loaded.owner === owner ? loaded.data : { ...EMPTY, loading: BLOCKS };
 
   const refresh = useCallback(async () => {
     if (!session) return;
-    const next = await load(session, apiBaseUrl);
-    setLoaded({ owner: session.user.userId, data: next });
+    const user = session.user.userId;
+    await load(session, apiBaseUrl, (block, part) =>
+      setLoaded((previous) => {
+        const base = previous.owner === user ? previous.data : { ...EMPTY, loading: BLOCKS };
+        return { owner: user, data: { ...base, ...part, loading: base.loading.filter((b) => b !== block) } };
+      }),
+    );
   }, [apiBaseUrl, session]);
 
   useEffect(() => {

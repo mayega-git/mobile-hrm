@@ -950,5 +950,13 @@
  "Aucune visite enregistrée.": "No visit recorded.",
  "Aucune évaluation pour cette période.": "No review for this period.",
  "Aucun ordre de mission.": "No mission order.",
- "Recrut.": "Hiring"
+ "Recrut.": "Hiring",
+ "Comptes": "Accounts",
+ "Accès": "Access",
+ "Vue d'ensemble de la gouvernance HRM & Paie de votre organisation.": "Overview of HRM & Payroll governance for your organisation.",
+ "Comptes disposant d’une fonction de gestion. Aucun compte n’est créé ici : attribuez les fonctions aux membres déjà invités.": "Accounts holding a management function. No account is created here: assign functions to members already invited.",
+ "Désignez qui occupe chaque fonction de gestion. Une fonction ne peut être tenue que par un seul compte à la fois.": "Choose who holds each management function. A function can only be held by one account at a time.",
+ "Attribution des fonctions": "Function assignment",
+ "Dernières actions d’administration.": "Latest administration actions.",
+ "Audit": "Audit"
 }
