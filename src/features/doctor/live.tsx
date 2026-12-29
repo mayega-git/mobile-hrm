@@ -1,3 +1,4 @@
+import { Bar } from '@/shared/ui/Bar';
 import { FileActions } from '@/shared/ui/FileActions';
 import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
@@ -10,7 +11,7 @@ import { day, useResource } from '@/shared/resource/api';
 import { Line, Status, styles } from '@/shared/resource/components';
 import { useCtx } from '@/shared/resource/context';
 import type { Row } from '@/shared/resource/types';
-import { HeroDarkCard, PillTabs, KpiGrid, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
+import { PillTabs, KpiGrid, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
 
 import { APTITUDES, labelOf, VISIT_TYPES } from '../employee/labels';
@@ -34,19 +35,6 @@ export function latestByEmployee(visits: Row[]): Row[] {
     if (!known || String(visit.dateVisite) > String(known.dateVisite)) latest.set(visit.employeeId, visit);
   }
   return [...latest.values()];
-}
-
-function Figures({ items }: { items: [string, string | number][] }) {
-  return (
-    <HeroDarkCard>
-      {items.map(([label, value]) => (
-        <View key={label} style={styles.row}>
-          <Text style={[styles.muted, styles.flex]}>{label}</Text>
-          <Text style={styles.badge}>{value}</Text>
-        </View>
-      ))}
-    </HeroDarkCard>
-  );
 }
 
 export function DoctorCockpitLive() {
@@ -111,6 +99,7 @@ export function DoctorCockpitLive() {
 }
 
 export function DoctorReportLive() {
+  const say = useWebMessages('medical');
   const visits = useResource<Row[]>('/api/hrm/medical/visits');
   const convocations = useResource<Row[]>('/api/hrm/medical/convocations');
   const [year, setYear] = useState(String(new Date().getFullYear()));
@@ -120,23 +109,30 @@ export function DoctorReportLive() {
   const count = (key: string, value: string) => ofYear.filter((v) => v[key] === value).length;
   const summoned = convocations.data ?? [];
 
-  const breakdown = (title: string, key: string, labels: Record<string, string>) => (
-    <WhiteCard style={styles.gap}>
-      <Text style={styles.title}>{title}</Text>
-      {Object.entries(labels).map(([value, label]) => (
-        <View key={value} style={styles.row}>
-          <Text style={[styles.muted, styles.flex]}>{label}</Text>
-          <Text style={styles.value}>{count(key, value)}</Text>
-        </View>
-      ))}
-    </WhiteCard>
-  );
+  const breakdown = (title: string, key: string, values: string[], labels: string) => {
+    const max = Math.max(1, ...values.map((value) => count(key, value)));
+    return (
+      <WhiteCard style={styles.gap}>
+        <Text style={styles.title}>{title}</Text>
+        {values.map((value) => (
+          <View key={value}>
+            <View style={styles.row}>
+              <Text style={[styles.muted, styles.flex]}>{say(`${labels}.${value}`)}</Text>
+              <Text style={styles.value}>{count(key, value)}</Text>
+            </View>
+            <Bar ratio={count(key, value) / max} />
+          </View>
+        ))}
+      </WhiteCard>
+    );
+  };
 
   return (
     <RoleScreen
       slug="doctor"
       testID="doctor-report-screen"
-      title="Rapport d’activité"
+      title={say('report.title')}
+      subtitle={say('report.subtitle')}
       reload={() => {
         visits.reload();
         convocations.reload();
@@ -146,18 +142,19 @@ export function DoctorReportLive() {
       <Status resource={convocations} />
       {visits.data ? (
         <>
-          <Figures
+          <FileActions testID="report" file={{ key: 'report', label: say('report.downloadPdf'), name: `rapport-medical-${year}`, path: `/api/hrm/medical/activity-report?year=${year}` }} />
+          <Text style={styles.muted}>{say('report.previewNotice')}</Text>
+          <KpiGrid
             items={[
-              ['Visites réalisées', ofYear.length],
-              ['Taux d’aptitude', `${ofYear.length ? Math.round((count('resultatAptitude', 'APTE') / ofYear.length) * 100) : 0} %`],
-              ['Convocations honorées', summoned.filter((c) => c.statut === 'HONORED').length],
-              ['Convocations en attente', summoned.filter((c) => c.statut === 'PENDING').length],
-              ['Visites en retard', all.filter((v) => alertLevel(v.prochaineEcheance) === 'OVERDUE').length],
+              { icon: 'medkit-outline', label: say('report.kpi.total'), value: String(ofYear.length) },
+              { icon: 'document-text-outline', label: say('report.kpi.fitRate'), value: `${ofYear.length ? Math.round((count('resultatAptitude', 'APTE') / ofYear.length) * 100) : 0} %` },
+              { icon: 'calendar-outline', label: say('report.kpi.honored'), value: String(summoned.filter((c) => c.statut === 'HONORED').length), sub: say('report.kpi.pending', { n: summoned.filter((c) => c.statut === 'PENDING').length }) },
+              { icon: 'alert-circle-outline', label: say('report.kpi.overdue'), value: String(all.filter((v) => alertLevel(v.prochaineEcheance) === 'OVERDUE').length) },
             ]}
           />
-          {breakdown('Visites par type', 'visitType', VISIT_TYPES)}
-          {breakdown('Conclusions d’aptitude', 'resultatAptitude', APTITUDES)}
-          <FileActions testID="report" file={{ key: 'report', label: 'Rapport officiel (PDF)', name: `rapport-medical-${year}`, path: `/api/hrm/medical/activity-report?year=${year}` }} />
+          {breakdown(say('report.byType'), 'visitType', Object.keys(VISIT_TYPES), 'visitType')}
+          {breakdown(say('report.byAptitude'), 'resultatAptitude', Object.keys(APTITUDES), 'aptitude')}
+          <Text style={styles.muted}>{say('report.footer')}</Text>
         </>
       ) : null}
     </RoleScreen>

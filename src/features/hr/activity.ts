@@ -474,6 +474,7 @@ const alert = (value: unknown) => {
   return days < 0 ? 'Échue' : days <= 30 ? 'Échéance proche' : '';
 };
 
+const nextYear = () => `${new Date().getFullYear() + 1}${new Date().toISOString().slice(4, 10)}`;
 const MEDICAL_TABS: [string, string][] = [['Visites médicales', 'medical'], ['Certificats médicaux', 'medical-certificates']];
 const MEDICAL_FILTERS = { OVERDUE: 'Échues', DUE_SOON: 'À venir', RESTRICTIONS: 'Restrictions' };
 const level = (value: unknown) => (alert(value) === 'Échue' ? 'OVERDUE' : alert(value) === 'Échéance proche' ? 'DUE_SOON' : 'OK');
@@ -529,12 +530,12 @@ const medical: ResourceSpec = {
       employeeField(ctx),
       req('visitType', 'Type de visite', { options: options(VISIT_TYPES), initial: 'PERIODIQUE' }),
       field('motif', 'Motif'),
-      req('dateVisite', 'Date', { type: 'date' }),
-      req('medecin', 'Médecin'),
-      req('resultatAptitude', 'Aptitude', { options: options(APTITUDE) }),
+      req('dateVisite', 'Date de la visite', { type: 'date' }),
+      req('medecin', 'Médecin (nom)'),
+      req('resultatAptitude', 'Résultat d\'aptitude', { options: options(APTITUDE) }),
       field('restrictions', 'Restrictions', { type: 'multiline' }),
       req('prochaineEcheance', 'Prochaine échéance', { type: 'date' }),
-      field('certificatFileId', 'Certificat', { type: 'file' }),
+      field('certificatFileId', 'Certificat (PDF)', { type: 'file' }),
     ],
     submit: createIn('medical/visits'),
   },
@@ -549,8 +550,9 @@ const certificates: ResourceSpec = {
   list: () => `${API}/medical/certificates`,
   item: (id) => `${API}/medical/certificates/${enc(id)}`,
   rowTitle: (c, ctx) => `${who(c, ctx)} · ${c.typeCertificat}`,
-  rowSubtitle: (c) => `${day(c.dateEmission)} → ${day(c.dateExpiration)}`,
-  badge: (c) => alert(c.dateExpiration) || undefined,
+  rowSubtitle: (c) =>
+    [`${day(c.dateEmission)} → ${day(c.dateExpiration)}`, label(CERTIFICATE_STATUS, c.statut), tx(c.fichierId ? 'Fichier joint' : 'Aucun fichier')].join(' · '),
+  badge: (c) => alert(c.dateExpiration) || tx('À jour'),
   filter: { value: (c) => level(c.dateExpiration), options: { OVERDUE: 'Échues', DUE_SOON: 'À venir' }, all: 'Toutes' },
   files: (c) => file('certificat', 'Certificat', c.fichierId),
   detail: [
@@ -567,10 +569,10 @@ const certificates: ResourceSpec = {
     fields: (ctx) => [
       employeeField(ctx),
       req('typeCertificat', 'Type de certificat'),
-      req('dateEmission', 'Émis le', { type: 'date' }),
-      req('dateExpiration', 'Expire le', { type: 'date' }),
+      req('dateEmission', 'Date d\'émission', { type: 'date', initial: today() }),
+      req('dateExpiration', 'Date d\'expiration', { type: 'date', initial: nextYear() }),
       req('statut', 'Statut', { options: options(CERTIFICATE_STATUS), initial: 'VALIDE' }),
-      field('fichierId', 'Fichier', { type: 'file' }),
+      field('fichierId', 'Fichier (PDF)', { type: 'file' }),
     ],
     submit: createIn('medical/certificates'),
   },
@@ -579,14 +581,14 @@ const certificates: ResourceSpec = {
 const convocations: ResourceSpec = {
   key: 'medical-convocations',
   title: 'Convocations',
+  note: 'Convoquez vos collaborateurs à leurs visites médicales.',
   permission: 'hrm:medical:read',
   list: () => `${API}/medical/convocations`,
   rowTitle: who,
   rowSubtitle: (c) => [label(VISIT_TYPES, c.visitType), String(c.dateConvocation ?? '').replace('T', ' ').slice(0, 16), c.motif].filter(Boolean).join(' · '),
   badge: (c) => label(CONVOCATION_STATUS, c.statut),
-  filter: { value: (c) => c.statut, options: CONVOCATION_STATUS },
   create: {
-    label: 'Nouvelle convocation',
+    label: 'Convoquer',
     permission: 'hrm:medical:create',
     fields: (ctx) => [
       employeeField(ctx),
@@ -597,7 +599,7 @@ const convocations: ResourceSpec = {
     submit: createIn('medical/convocations'),
   },
   actions: [
-    step('medical/convocations', 'honor', 'Marquer honorée', 'hrm:medical:create', (c) => c.statut === 'PENDING'),
+    step('medical/convocations', 'honor', 'Honorer', 'hrm:medical:create', (c) => c.statut === 'PENDING'),
     step('medical/convocations', 'cancel', 'Annuler', 'hrm:medical:create', (c) => c.statut === 'PENDING'),
   ],
 };

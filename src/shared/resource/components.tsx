@@ -9,7 +9,7 @@ import { HeaderTools } from '@/shared/ui/HeaderTools';
 import { Icon } from '@/shared/ui/Icon';
 import { BrandHeader, PrimaryButton, ScreenFrame, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
-import { colors, spacing, TOUCH_TARGET_MIN } from '@/shared/ui/theme';
+import { colors, spacing, TOUCH_TARGET_MIN, radius } from '@/shared/ui/theme';
 
 import { errorText } from './api';
 
@@ -122,6 +122,15 @@ export async function attempt(work: () => Promise<unknown>, done: () => void) {
 }
 
 export const styles = StyleSheet.create({
+  search: {
+    minHeight: TOUCH_TARGET_MIN,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.md,
+    color: colors.textPrimary,
+  },
   scroll: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   gap: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: TOUCH_TARGET_MIN },

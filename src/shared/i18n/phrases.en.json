@@ -874,5 +874,17 @@
  "{days} jour(s)": "{days} day(s)",
  "À jour": "Up to date",
  "Échues": "Overdue",
- "Échéances < 30 j": "Due within 30 d"
+ "Échéances < 30 j": "Due within 30 d",
+ "Convoquer": "Summon",
+ "Convoquez vos collaborateurs à leurs visites médicales.": "Summon your workers to their medical visits.",
+ "Honorer": "Mark done",
+ "Certificat (PDF)": "Certificate (PDF)",
+ "Date d'expiration": "Expires on",
+ "Date d'émission": "Issued on",
+ "Date de la visite": "Visit date",
+ "Fichier (PDF)": "File (PDF)",
+ "Médecin (nom)": "Doctor (name)",
+ "Résultat d'aptitude": "Aptitude result",
+ "Fichier joint": "File attached",
+ "Aucun fichier": "No file"
 }

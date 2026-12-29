@@ -239,7 +239,7 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
       ) : null}
       {stats.length > 0 ? <Figures figures={stats} tx={tx} /> : null}
       {rows.length > 3 ? (
-        <TextInput accessibilityLabel={tx('Rechercher')} placeholder={tx('Rechercher')} value={search} onChangeText={setSearch} />
+        <TextInput accessibilityLabel={tx('Rechercher')} placeholder={tx('Rechercher')} value={search} onChangeText={setSearch} style={styles.search} />
       ) : null}
       {spec.tabs ? (
         <PillTabs
