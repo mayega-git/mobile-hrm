@@ -18,7 +18,6 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
 }));
 jest.mock('@/shared/api/client', () => ({ ...jest.requireActual('@/shared/api/client'), apiRequest: jest.fn() }));
-jest.mock('@/shared/api/sso', () => ({ isPortalLoginEnabled: jest.fn(async () => false), signInWithPortal: jest.fn() }));
 
 beforeEach(() => {
   jest.mocked(apiRequest).mockImplementation(
