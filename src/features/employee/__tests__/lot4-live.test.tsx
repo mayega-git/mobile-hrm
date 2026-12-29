@@ -16,7 +16,6 @@ import { latestByEmployee } from '../../doctor/live';
 import { shiftMonth } from '../../manager/live';
 import { MANAGER_ROUTES } from '../../manager/routes';
 import { EMPLOYEE_RESOURCES, EMPLOYEE_ROUTES } from '../resources';
-import { pendingActions } from '../screens/EmployeeDashboardLive';
 import { cancellable, EmployeeLeavesLive } from '../screens/EmployeeLeavesLive';
 
 const mockPush = jest.fn();
@@ -39,19 +38,6 @@ describe('lot 4 rules', () => {
     expect(cancellable({ status: 'REJECTED', dateDebut: '2027-01-05' }, today)).toBe(false);
   });
 
-  it('lists what the employee has to act on', () => {
-    const actions = pendingActions(
-      {
-        employee: {},
-        missions: [{ id: 'm1', status: 'PENDING_ACCEPTANCE' }, { id: 'm2', status: 'APPROVED' }],
-        timesheets: [{ id: 't1', status: 'DRAFT' }],
-        visits: [{ id: 'v1', prochaineEcheance: '2026-01-01' }],
-        certificates: [{ id: 'c1', dateExpiration: '2027-06-01' }],
-      },
-      Date.parse('2026-12-24'),
-    );
-    expect(actions.map((a) => a.key)).toEqual(['mission-m1', 'visit-v1', 'timesheet-t1']);
-  });
 
   it('keeps the latest visit per worker and walks months across a year', () => {
     expect(

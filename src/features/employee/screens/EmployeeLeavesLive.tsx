@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { View } from 'react-native';
 
@@ -29,7 +30,8 @@ export const cancellable = (leave: Row, today = new Date().toISOString().slice(0
 export function EmployeeLeavesLive() {
   const resource = useResource<Mine>('/api/hrm/leaves/mine');
   const canCreate = useCan('hrm:leave:create');
-  const [open, setOpen] = useState(false);
+  const { new: create } = useLocalSearchParams<{ new?: string }>();
+  const [open, setOpen] = useState(Boolean(create));
   const [status, setStatus] = useState('ALL');
   const data = resource.data;
   const employeeId = data?.employee?.id;
