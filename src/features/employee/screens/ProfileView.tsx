@@ -294,7 +294,7 @@ const local = StyleSheet.create({
   big: { fontSize: 28, fontWeight: '800', color: colors.textPrimary },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  avatarText: { fontSize: 22, fontWeight: '800', color: colors.primaryText },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stat: { flexGrow: 1, flexBasis: '45%' },

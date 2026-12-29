@@ -419,12 +419,12 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     letterSpacing: -0.4,
   },
-  heroEyebrow: { fontSize: 12, fontWeight: '600', color: '#FFB066', textTransform: 'uppercase' },
-  heroTitle: { fontSize: 28, fontWeight: '800', color: '#FFFFFF' },
-  heroLine: { fontSize: 13, color: '#D9CFC3' },
+  heroEyebrow: { fontSize: 13, fontWeight: '500', color: colors.heroMuted },
+  heroTitle: { fontSize: 28, fontWeight: '800', color: colors.heroText },
+  heroLine: { fontSize: 13, color: colors.heroMuted },
   heroProgress: { gap: 4 },
-  heroTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
-  heroFill: { height: 6, backgroundColor: '#FFB066' },
+  heroTrack: { height: 6, borderRadius: 3, backgroundColor: colors.heroDarkBorder, overflow: 'hidden' },
+  heroFill: { height: 6, backgroundColor: colors.primary },
   heroEnds: { flexDirection: 'row', justifyContent: 'space-between' },
   kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   kpiTile: { flexGrow: 1, flexBasis: '46%', backgroundColor: colors.surface, borderRadius: radius.lg, padding: 12, gap: 2 },
@@ -559,6 +559,7 @@ const styles = StyleSheet.create({
 
 /** The dark card at the top of a web list page. */
 export type HeroSpec = {
+  icon?: IconName;
   eyebrow: string;
   title: string;
   unit?: string;
@@ -566,9 +567,10 @@ export type HeroSpec = {
   progress?: { ratio: number; left: string; right: string };
 };
 
-export function HeroCard({ eyebrow, title, unit, lines, progress }: HeroSpec) {
+export function HeroCard({ icon, eyebrow, title, unit, lines, progress }: HeroSpec) {
   return (
     <HeroDarkCard>
+      {icon ? <Icon name={icon} size={24} color={colors.arc} /> : null}
       <Text style={styles.heroEyebrow}>{eyebrow}</Text>
       <Text style={styles.heroTitle}>
         {title}
@@ -592,7 +594,7 @@ export function HeroCard({ eyebrow, title, unit, lines, progress }: HeroSpec) {
   );
 }
 
-export type KpiSpec = { label: string; value: string; sub?: string };
+export type KpiSpec = { icon?: IconName; label: string; value: string; sub?: string };
 
 /** The KPI row of the web, two tiles per line. */
 export function KpiGrid({ items }: { items: KpiSpec[] }) {
@@ -600,6 +602,7 @@ export function KpiGrid({ items }: { items: KpiSpec[] }) {
     <View style={styles.kpiGrid}>
       {items.map((item) => (
         <View key={item.label} style={styles.kpiTile}>
+          {item.icon ? <Icon name={item.icon} size={20} color={colors.accent} /> : null}
           <Text style={styles.kpiLabel}>{item.label}</Text>
           <Text style={styles.kpiValue}>{item.value}</Text>
           {item.sub ? <Text style={styles.kpiLabel}>{item.sub}</Text> : null}

@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import Svg, { Circle } from 'react-native-svg';
 
 import { useSession } from '@/features/auth';
 import { money, post, useResource } from '@/shared/resource/api';
 import { Status, styles } from '@/shared/resource/components';
 import type { FileRef, Row } from '@/shared/resource/types';
+import { Bar } from '@/shared/ui/Bar';
 import { FileActions } from '@/shared/ui/FileActions';
 import { HeroDarkCard, PillTabs, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
@@ -15,11 +15,6 @@ import { colors, spacing } from '@/shared/ui/theme';
 import { RoleScreen } from '../self-kit';
 
 /** Same blocks as the web page "Ma paie" (components/payroll/my-payslips.tsx). */
-const NET = '#F97316';
-const IRPP = '#EF4444';
-const CNPS = '#3B82F6';
-const REST = '#E2D9CE';
-
 const num = (value: unknown) => Number(value) || 0;
 const yearOf = (periode: unknown) => String(periode ?? '').split('-')[0];
 const newestFirst = (rows: Row[]) => [...rows].sort((a, b) => String(b.periode).localeCompare(String(a.periode)));
@@ -69,46 +64,6 @@ function Line({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
-function Donut({ parts, caption }: { parts: { value: number; color: string }[]; caption: string }) {
-  const size = 130;
-  const thick = 20;
-  const radius = (size - thick) / 2;
-  const length = 2 * Math.PI * radius;
-  const total = parts.reduce((sum, p) => sum + p.value, 0);
-  const share = total > 0 ? `${Math.round((parts[0].value / total) * 100)}%` : '—';
-  return (
-    <View style={local.donut}>
-      <Svg width={size} height={size}>
-        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={REST} strokeWidth={thick} fill="none" />
-        {total > 0
-          ? parts.map((part, i) => {
-              const before = parts.slice(0, i).reduce((sum, p) => sum + p.value, 0);
-              const dash = (part.value / total) * length;
-              return (
-                <Circle
-                  key={part.color}
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={radius}
-                  stroke={part.color}
-                  strokeWidth={thick}
-                  fill="none"
-                  strokeDasharray={`${dash} ${length - dash}`}
-                  strokeDashoffset={-(before / total) * length}
-                  transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                />
-              );
-            })
-          : null}
-      </Svg>
-      <View style={local.donutCenter}>
-        <Text style={local.tiny}>{caption}</Text>
-        <Text style={local.strong}>{share}</Text>
-      </View>
-    </View>
-  );
-}
-
 function Evolution({ rows, year, language, t, onSelect }: { rows: Row[]; year: string; language: string; t: T; onSelect: (slip: Row) => void }) {
   const byMonth = new Map(rows.filter((r) => yearOf(r.periode) === year).map((r) => [Number(String(r.periode).split('-')[1]), r]));
   const max = Math.max(1, ...[...byMonth.values()].map((r) => num(r.brut)));
@@ -116,40 +71,21 @@ function Evolution({ rows, year, language, t, onSelect }: { rows: Row[]; year: s
     <WhiteCard style={styles.gap}>
       <Text style={local.title}>{t('evolution.title')}</Text>
       <Text style={styles.muted}>{t('evolution.subtitle', { year })}</Text>
-      <View style={local.legend}>
-        <Text style={[local.tiny, { color: NET }]}>■ {t('evolution.legendNet')}</Text>
-        <Text style={[local.tiny, { color: colors.textSecondary }]}>■ {t('evolution.legendDeductions')}</Text>
-      </View>
-      {byMonth.size === 0 ? (
-        <Text style={styles.muted}>{t('evolution.empty')}</Text>
-      ) : (
-        <View style={local.bars}>
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => {
-            const slip = byMonth.get(month);
-            const net = slip ? num(slip.net) : 0;
-            const held = slip ? Math.max(num(slip.brut) - net, 0) : 0;
-            const label = new Date(2000, month - 1, 1).toLocaleDateString(language === 'en' ? 'en-US' : 'fr-FR', { month: 'short' }).replace('.', '');
-            return (
-              <Pressable
-                key={month}
-                style={local.barColumn}
-                disabled={!slip}
-                accessibilityRole="button"
-                accessibilityLabel={slip ? `${periodLabel(slip.periode, language)} : ${money(slip.net)}` : label}
-                onPress={() => slip && onSelect(slip)}
-              >
-                <View style={local.barTrack}>
-                  <View style={{ height: `${(held / max) * 100}%`, backgroundColor: REST }} />
-                  <View style={{ height: `${(net / max) * 100}%`, backgroundColor: NET }} />
-                </View>
-                <Text numberOfLines={1} style={local.month}>
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
+      {byMonth.size === 0 ? <Text style={styles.muted}>{t('evolution.empty')}</Text> : null}
+      {[...byMonth.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([month, slip]) => (
+          <Pressable
+            key={month}
+            accessibilityRole="button"
+            accessibilityLabel={`${periodLabel(slip.periode, language)} : ${money(slip.net)}`}
+            onPress={() => onSelect(slip)}
+          >
+            <Line label={periodLabel(slip.periode, language)} value={money(slip.net)} />
+            <Bar ratio={num(slip.net) / max} />
+            <Text style={local.tiny}>{`${t('evolution.legendDeductions')} : ${money(Math.max(num(slip.brut) - num(slip.net), 0))}`}</Text>
+          </Pressable>
+        ))}
     </WhiteCard>
   );
 }
@@ -201,9 +137,7 @@ function Detail({ slip, language, t, onBack }: { slip: Row; language: string; t:
       {num(slip.brut) > 0 ? (
         <WhiteCard style={styles.gap}>
           <Text style={local.title}>{t('detail.distribution')}</Text>
-          <View style={local.share}>
-            <View style={{ width: `${netShare * 100}%`, backgroundColor: NET }} />
-          </View>
+          <Bar ratio={netShare} />
           <Line label={t('detail.netShare')} value={`${Math.round(netShare * 100)}%`} />
           <Line label={t('detail.deductionShare')} value={`${Math.round((1 - netShare) * 100)}%`} />
         </WhiteCard>
@@ -239,10 +173,11 @@ export function MyPayslipsLive() {
   const history = all.filter((p) => yearOf(p.periode) === year);
 
   const parts = [
-    { label: t('distribution.net'), value: totals.net, color: NET },
-    { label: t('distribution.cnps'), value: totals.cnps, color: CNPS },
-    { label: t('distribution.irpp'), value: totals.irpp, color: IRPP },
+    { label: t('distribution.net'), value: totals.net },
+    { label: t('distribution.cnps'), value: totals.cnps },
+    { label: t('distribution.irpp'), value: totals.irpp },
   ];
+  const spread = Math.max(1, totals.net + totals.cnps + totals.irpp);
   const figures = [
     [t('ytd.cumulGross', { year }), money(totals.gross), ''],
     [t('ytd.cumulNet', { year }), money(totals.net), ''],
@@ -313,11 +248,13 @@ export function MyPayslipsLive() {
           <WhiteCard style={styles.gap}>
             <Text style={local.title}>{t('distribution.title', { year })}</Text>
             <Text style={styles.muted}>{t('distribution.subtitle')}</Text>
-            <Donut parts={parts} caption={t('distribution.net')} />
             {parts
               .filter((p) => p.value > 0)
               .map((p) => (
-                <Line key={p.label} label={p.label} value={money(p.value)} />
+                <View key={p.label}>
+                  <Line label={p.label} value={`${money(p.value)} · ${Math.round((p.value / spread) * 100)} %`} />
+                  <Bar ratio={p.value / spread} />
+                </View>
               ))}
           </WhiteCard>
 
@@ -353,17 +290,9 @@ const local = StyleSheet.create({
   lineValue: { fontSize: 14, color: colors.textPrimary },
   strong: { fontWeight: '700', color: colors.textPrimary },
   tiny: { fontSize: 12, color: colors.textSecondary },
-  legend: { flexDirection: 'row', gap: spacing.md },
-  bars: { flexDirection: 'row', gap: 3, height: 150 },
-  barColumn: { flex: 1, alignItems: 'center', gap: 4 },
-  barTrack: { flex: 1, width: '100%', justifyContent: 'flex-end', borderRadius: 4, overflow: 'hidden' },
-  month: { fontSize: 9, color: colors.textSecondary },
-  share: { height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: REST, flexDirection: 'row' },
-  donut: { alignSelf: 'center', width: 130, height: 130 },
-  donutCenter: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
-  heroBadge: { fontSize: 12, fontWeight: '700', color: '#FFB066' },
-  heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
-  heroMuted: { fontSize: 13, color: '#E9DFD3' },
-  heroNet: { fontSize: 28, fontWeight: '800', color: '#FFB066' },
-  heroGross: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+  heroBadge: { fontSize: 12, fontWeight: '700', color: colors.arc },
+  heroTitle: { fontSize: 22, fontWeight: '800', color: colors.heroText },
+  heroMuted: { fontSize: 13, color: colors.heroMuted },
+  heroNet: { fontSize: 28, fontWeight: '800', color: colors.arc },
+  heroGross: { fontSize: 20, fontWeight: '800', color: colors.heroText },
 });
