@@ -62,6 +62,8 @@ const BLOCKS: AdminBlock[] = ['employees', 'invitations', 'accounts', 'roles', '
 type AdminData = {
   /** Blocks still waiting for their first answer: show a spinner, never a zero. */
   loading: AdminBlock[];
+  /** Blocks whose request failed: say so instead of showing them empty. */
+  failed: AdminBlock[];
   employeeCount: number;
   invitationRequests: InvitationRequest[];
   memberships: Membership[];
@@ -79,10 +81,13 @@ type AdminContext = AdminData & {
   assignRoleToAccount: (roleId: string, userId: string) => Promise<ActionResult>;
   revokeRole: (roleId: string, userId: string) => Promise<ActionResult>;
   provisionDefaultRoles: () => Promise<ActionResult>;
+  /** Reload every block. */
+  refresh: () => Promise<void>;
 };
 
 const EMPTY: AdminData = {
   loading: [],
+  failed: [],
   employeeCount: 0,
   invitationRequests: [],
   memberships: [],
@@ -93,7 +98,7 @@ const EMPTY: AdminData = {
 
 type Row = Record<string, unknown>;
 
-type Publish = (block: AdminBlock, part: Partial<AdminData>) => void;
+type Publish = (block: AdminBlock, part: Partial<AdminData>, failed: boolean) => void;
 
 /** Each block is published as soon as it answers: the slowest one (the functions) no longer hides the rest. */
 async function load(session: MobileSession, baseUrl: string, publish: Publish): Promise<void> {
@@ -105,8 +110,14 @@ async function load(session: MobileSession, baseUrl: string, publish: Publish): 
 
   // One refused or failing source leaves its own block empty, not the whole screen.
   const block = async <T,>(name: AdminBlock, permitted: boolean, path: string, fallback: T, map: (value: T) => Partial<AdminData>) => {
-    const value = permitted ? await apiRequest<T>(path, { method: 'GET', baseUrl }).catch(() => fallback) : fallback;
-    publish(name, map(value));
+    let failed = false;
+    const value = permitted
+      ? await apiRequest<T>(path, { method: 'GET', baseUrl }).catch(() => {
+          failed = true;
+          return fallback;
+        })
+      : fallback;
+    publish(name, map(value), failed);
   };
 
   await Promise.all([
@@ -166,15 +177,15 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
   const owner = session?.user.userId ?? '';
   // Kept with its owner so that one account never sees what another one loaded.
   const [loaded, setLoaded] = useState<{ owner: string; data: AdminData }>({ owner: '', data: EMPTY });
-  const data = loaded.owner === owner ? loaded.data : { ...EMPTY, loading: BLOCKS };
+  const data = useMemo(() => (loaded.owner === owner ? loaded.data : { ...EMPTY, loading: BLOCKS }), [loaded, owner]);
 
   const refresh = useCallback(async () => {
     if (!session) return;
     const user = session.user.userId;
-    await load(session, apiBaseUrl, (block, part) =>
+    await load(session, apiBaseUrl, (block, part, failed) =>
       setLoaded((previous) => {
         const base = previous.owner === user ? previous.data : { ...EMPTY, loading: BLOCKS };
-        return { owner: user, data: { ...base, ...part, loading: base.loading.filter((b) => b !== block) } };
+        return { owner: user, data: { ...base, ...part, loading: base.loading.filter((b) => b !== block), failed: [...base.failed.filter((b) => b !== block), ...(failed ? [block] : [])] } };
       }),
     );
   }, [apiBaseUrl, session]);
@@ -202,6 +213,7 @@ export function AdminDataProvider({ children }: { children: React.ReactNode }) {
     };
     return {
       ...data,
+      refresh,
       initiateEmployeeInvitation: (input) => send('/api/hrm/employees', 'POST', input, 'Demande d’invitation envoyée.'),
       approveAndInviteRequest: (id) =>
         send(`/api/admin/employees/requests/${id}/approve`, 'POST', {}, 'Invitation envoyée et fiche employé créée.'),

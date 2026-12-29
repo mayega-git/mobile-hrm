@@ -10,7 +10,7 @@ import { AccountFooter, SpaceSwitch } from '@/shared/resource/account';
 import { useTx } from '@/shared/i18n/tx';
 import { publicEnv } from '@/shared/lib/env';
 import { getRoleDisplayLabel } from '@/shared/lib/roles';
-import { useAdminData, type ActionOutcome } from './data';
+import { useAdminData, type AdminBlock, type ActionOutcome } from './data';
 import { confirm } from '@/shared/resource/components';
 import { Badge } from '@/shared/ui/Badge';
 import { Icon } from '@/shared/ui/Icon';
@@ -52,10 +52,24 @@ function Loading() {
   return <ActivityIndicator accessibilityLabel={tx('Chargement')} color={colors.primary} />;
 }
 
+/** Shown in place of a block whose request failed. */
+function Failure({ blocks }: { blocks: AdminBlock[] }) {
+  const { failed, refresh } = useAdminData();
+  const tx = useTx();
+  if (!blocks.some((block) => failed.includes(block))) return null;
+  return (
+    <>
+      <Text style={styles.sub}>{tx('Une erreur inattendue est survenue. Réessayez ou contactez le support.')}</Text>
+      <PrimaryButton variant="outline" label={tx('Réessayer')} onPress={() => void refresh()} />
+    </>
+  );
+}
+
 function AuditRows({ limit }: { limit?: number }) {
-  const { auditLogs, loading } = useAdminData();
+  const { auditLogs, loading, failed } = useAdminData();
   const tx = useTx();
   if (loading.includes('audit')) return <Loading />;
+  if (failed.includes('audit')) return <Failure blocks={['audit']} />;
   if (auditLogs.length === 0) return <Text style={styles.sub}>{tx('Aucune activité récente.')}</Text>;
   return (
     <>
@@ -90,6 +104,7 @@ export function SystemAdminSupervisionView() {
       <WhiteCard>
         <Text style={styles.title}>{tx('Couverture des fonctions')}</Text>
         {loading.includes('roles') ? <Loading /> : null}
+        <Failure blocks={['roles']} />
         {roleAssignments.map((r) => (
           <InfoRow key={r.roleId} label={tx(r.name)} value={r.holders[0]?.fullName ?? tx('Vacant')} highlight={r.holders.length === 0} />
         ))}
@@ -105,12 +120,13 @@ export function SystemAdminSupervisionView() {
 }
 
 export function SystemAdminUsersView() {
-  const { managementAccounts, loading } = useAdminData();
+  const { managementAccounts, loading, failed } = useAdminData();
   const tx = useTx();
-  const waiting = loading.includes('accounts');
+  const waiting = loading.includes('accounts') || failed.includes('accounts');
   return (
     <Page testID="sysadmin-users-screen" title="Comptes de gestion" subtitle="Comptes disposant d’une fonction de gestion. Aucun compte n’est créé ici : attribuez les fonctions aux membres déjà invités.">
-      {waiting ? <Loading /> : null}
+      {loading.includes('accounts') ? <Loading /> : null}
+      <Failure blocks={['accounts']} />
       {!waiting && managementAccounts.length === 0 ? <Text style={styles.sub}>{tx('Aucun compte de gestion pour l’instant.')}</Text> : null}
       {managementAccounts.map((account) => (
         <WhiteCard key={account.userId}>
@@ -175,6 +191,7 @@ export function SystemAdminAccountsView() {
         />
 
         {loading.includes('invitations') ? <Loading /> : null}
+        <Failure blocks={['invitations']} />
 
         {feedback ? (
           <WhiteCard style={feedback.ok ? styles.okCard : styles.errCard}>
@@ -267,7 +284,7 @@ export function SystemAdminAccountsView() {
 }
 
 export function SystemAdminRolesView() {
-  const { roleAssignments, provisionDefaultRoles, loading } = useAdminData();
+  const { roleAssignments, provisionDefaultRoles, loading, failed } = useAdminData();
   const tx = useTx();
   const [shown, setShown] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -286,7 +303,8 @@ export function SystemAdminRolesView() {
         }
       />
       {loading.includes('roles') ? <Loading /> : null}
-      {!loading.includes('roles') && roleAssignments.length === 0 ? <Text style={styles.sub}>{tx('Aucun rôle disponible')}</Text> : null}
+      <Failure blocks={['roles']} />
+      {!loading.includes('roles') && !failed.includes('roles') && roleAssignments.length === 0 ? <Text style={styles.sub}>{tx('Aucun rôle disponible')}</Text> : null}
       {roleAssignments.map((r) => (
         <WhiteCard key={r.roleId}>
           <Text style={styles.title}>{tx(r.name)}</Text>
@@ -334,6 +352,7 @@ export function SystemAdminRoleView({ roleId }: { roleId: string }) {
         </Text>
       ) : null}
       {loading.includes('roles') || loading.includes('accounts') ? <Loading /> : null}
+      <Failure blocks={['roles', 'accounts']} />
       {role?.holders.map((holder) => (
         <WhiteCard key={holder.userId}>
           <Text style={styles.title}>{holder.fullName}</Text>
