@@ -449,6 +449,7 @@ const employees: ResourceSpec = {
   },
   edit: {
     label: 'Modifier la fiche',
+    when: (e) => e?.status !== 'TERMINATED',
     permission: 'hrm:employee:update',
     fields: (ctx, row) => prefill(employeeFields(ctx), row),
     submit: (body, _ctx, row) => put(employeePath(row!), body),

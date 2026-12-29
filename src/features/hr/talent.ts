@@ -475,7 +475,7 @@ const trainings: ResourceSpec = {
     fields: (ctx) => [
       req('intitule', 'Intitulé'),
       field('organisme', 'Organisme'),
-      field('dateDebut', 'Date de début', { type: 'date' }),
+      req('dateDebut', 'Date de début', { type: 'date' }),
       field('dateFin', 'Date de fin', { type: 'date' }),
       field('cout', 'Coût', { type: 'number' }),
       field('nbPlaces', 'Nombre de places', { type: 'number' }),
