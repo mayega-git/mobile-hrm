@@ -46,20 +46,10 @@ export function LoginPreviewScreen() {
   return (
     <ScreenFrame testID="login-screen">
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, styles.page]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         <View style={styles.topRow}>
-          <View style={styles.brandRow}>
-            <View style={styles.brandMark}>
-              <View style={[styles.petal, styles.petalTl]} />
-              <View style={[styles.petal, styles.petalTr]} />
-              <View style={[styles.petal, styles.petalBl]} />
-              <View style={[styles.petal, styles.petalBr]} />
-            </View>
-            <Text style={styles.brandName}>{t('appTitle')}</Text>
-          </View>
-
           <Pressable
             testID="toggle-language-button"
             accessibilityRole="button"
@@ -72,37 +62,30 @@ export function LoginPreviewScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.heroHeader}>
-          <Text accessibilityRole="header" style={styles.welcomeTitle}>
-            {t('auth.welcome')}
-          </Text>
-          <Text style={styles.welcomeSub}>{t('auth.tagline')}</Text>
-        </View>
-
-        <WhiteCard style={styles.formCard}>
-          <View style={styles.cardTitleRow}>
-            <Text style={styles.cardTitle}>{t('auth.cardTitle')}</Text>
+        <View style={styles.centre}>
+          <View style={styles.brandRow}>
+            <View style={styles.brandMark}>
+              <View style={[styles.petal, styles.petalTl]} />
+              <View style={[styles.petal, styles.petalTr]} />
+              <View style={[styles.petal, styles.petalBl]} />
+              <View style={[styles.petal, styles.petalBr]} />
+            </View>
+            <Text style={styles.brandName}>{t('appTitle')}</Text>
           </View>
 
-          {failed ? (
-            <View testID="login-error-banner" style={styles.errorBox}>
-              <Text style={styles.errorText}>{say('login.ssoFailed')}</Text>
-            </View>
-          ) : null}
+          <WhiteCard style={styles.formCard}>
+            <Text accessibilityRole="header" style={styles.cardTitle}>{say('login.title')}</Text>
+            <Text style={styles.subtitle}>{say('loginSide.subtitleHrm')}</Text>
 
-          <PortalButtons baseUrl={apiBaseUrl} onSession={complete} />
+            {failed ? (
+              <View testID="login-error-banner" style={styles.errorBox}>
+                <Text style={styles.errorText}>{say('login.ssoFailed')}</Text>
+              </View>
+            ) : null}
 
-            <View style={styles.secureNoteRow}>
-              <View style={styles.ruleLine} />
-              <Icon name="lock-closed-outline" size={13} color={colors.textTertiary} />
-              <Text style={styles.secureNote}>
-                Votre espace personnel sécurisé
-              </Text>
-              <View style={styles.ruleLine} />
-            </View>
-        </WhiteCard>
-
-        <Text style={styles.footerText}>{t('auth.footer')}</Text>
+            <PortalButtons baseUrl={apiBaseUrl} onSession={complete} />
+          </WhiteCard>
+        </View>
       </ScrollView>
     </ScreenFrame>
   );
@@ -117,7 +100,7 @@ const styles = StyleSheet.create({
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
   },
   brandRow: {
     flexDirection: 'row',
@@ -159,30 +142,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
   },
-  heroHeader: {
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-  welcomeTitle: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    letterSpacing: -0.5,
-  },
-  welcomeSub: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.textSecondary,
-  },
   formCard: {
     borderRadius: radius.xl,
     padding: spacing.xl,
     gap: spacing.md,
-  },
-  cardTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
   },
   cardTitle: {
     fontSize: 20,
@@ -199,24 +162,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.dangerText,
   },
-  footerText: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: colors.textTertiary,
-  },
-  secureNoteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  ruleLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  secureNote: {
-    fontSize: 12,
-    color: colors.textTertiary,
-  },
+  page: { flexGrow: 1 },
+  centre: { flex: 1, justifyContent: 'center', gap: spacing.lg },
+  subtitle: { fontSize: 15, lineHeight: 22, color: colors.textSecondary },
 });
