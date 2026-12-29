@@ -112,8 +112,10 @@ export type ResourceSpec = Lines & {
   filter?: { value: (row: Row) => string; options: Record<string, string> };
   summary?: (rows: Row[], ctx: Ctx) => Summary[];
   /** Dark card and KPI tiles shown at the top of the web page. */
-  hero?: (rows: Row[], ctx: Ctx, data: unknown) => HeroSpec | null;
-  kpis?: (rows: Row[], ctx: Ctx, data: unknown) => KpiSpec[];
+  hero?: (rows: Row[], ctx: Ctx, data: unknown, year: string) => HeroSpec | null;
+  kpis?: (rows: Row[], ctx: Ctx, data: unknown, year: string) => KpiSpec[];
+  /** The web charts, drawn as labelled bars. */
+  charts?: (rows: Row[], ctx: Ctx, data: unknown, year: string) => { title: string; figures: Summary[] }[];
   /** Year selector of the web page. */
   years?: (row: Row) => string | undefined;
   /** Figures that need further reads, shown under the list summary. */

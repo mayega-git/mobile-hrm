@@ -160,8 +160,10 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
   const years = spec.years ? [...new Set(rows.map((row) => spec.years!(row)).filter((value): value is string => Boolean(value)))].sort().reverse() : [];
   const thisYear = String(new Date().getFullYear());
   const activeYear = years.includes(year) ? year : years.includes(thisYear) ? thisYear : (years[0] ?? '');
-  const hero = spec.hero && resource.data !== null ? spec.hero(rows, ctx, resource.data) : null;
-  const kpis = spec.kpis && resource.data !== null ? spec.kpis(rows, ctx, resource.data) : [];
+  const ready = resource.data !== null;
+  const hero = spec.hero && ready ? spec.hero(rows, ctx, resource.data, activeYear) : null;
+  const kpis = spec.kpis && ready ? spec.kpis(rows, ctx, resource.data, activeYear) : [];
+  const charts = spec.charts && ready ? spec.charts(rows, ctx, resource.data, activeYear).filter((chart) => chart.figures.length > 0) : [];
   const shown = rows.filter(
     (row) =>
       (!spec.years || !activeYear || spec.years(row) === activeYear) &&
@@ -212,6 +214,12 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
       ) : null}
       {hero ? <HeroCard {...hero} /> : null}
       {kpis.length > 0 ? <KpiGrid items={kpis} /> : null}
+      {charts.map((chart) => (
+        <View key={chart.title} style={styles.gap}>
+          <Text style={styles.title}>{chart.title}</Text>
+          <Figures figures={chart.figures} tx={tx} />
+        </View>
+      ))}
       {spec.summary && rows.length > 0 ? <Figures figures={spec.summary(rows, ctx)} tx={tx} /> : null}
       {years.length > 1 ? (
         <PillTabs options={years.map((value) => ({ id: value, label: value }))} value={activeYear} onChange={setYear} />

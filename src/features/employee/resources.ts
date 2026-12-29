@@ -151,14 +151,6 @@ const loans: ResourceSpec = {
   badge: (l) => labelOf(LOAN_STATUS, l.status),
   progress: loanProgress,
   filter: { value: (l) => l.status, options: LOAN_STATUS },
-  // Web rule: a third of the base salary, less the instalments already running.
-  stats: async (rows) => {
-    const profile = await apiRequest<{ contracts?: Row[] }>('/api/hrm/profile/me');
-    const salary = Number(profile?.contracts?.find((c) => c.status === 'ACTIVE')?.salaireBase ?? 0);
-    if (!salary) return [];
-    const monthly = sum(rows.filter((l) => l.status === 'APPROVED' || l.status === 'IN_REPAYMENT'), 'mensualite');
-    return [['Capacité de remboursement mensuelle', money(Math.max(0, Math.round(salary / 3) - monthly))]];
-  },
   csv: {
     name: 'mes-prets',
     columns: [
@@ -250,19 +242,6 @@ const timesheets: ResourceSpec = {
   rows: at('history'),
   rowTitle: (t) => `Pointage ${t.periode}`,
   rowSubtitle: (t) => `${text(t.heuresNormales)} h normales · ${text(t.heuresSupplementaires)} h sup.`,
-  summary: (rows) => {
-    const hours = (t: Row) => sum([t], 'heuresNormales') + sum([t], 'heuresSupplementaires') + sum([t], 'heuresNuit') + sum([t], 'heuresWeekend');
-    const recent = [...rows].sort((a, b) => String(a.periode).localeCompare(String(b.periode))).slice(-6);
-    const max = Math.max(1, ...recent.map(hours));
-    return [
-      ['Heures supplémentaires', sum(rows, 'heuresSupplementaires')],
-      ['Heures de nuit', sum(rows, 'heuresNuit')],
-      ['Heures de week-end', sum(rows, 'heuresWeekend')],
-      ['Absences non justifiées (h)', sum(rows, 'absencesNonJustifiees')],
-      ...recent.map((t): [string, string, number] => [String(t.periode), `${hours(t)} h`, hours(t) / max]),
-      ...payImpact(recent[recent.length - 1]),
-    ];
-  },
   badge: (t) => labelOf(TIMESHEET_STATUS, t.status),
   detail: [
     ['Statut', (t) => labelOf(TIMESHEET_STATUS, t.status)],
@@ -364,15 +343,6 @@ const medical: ResourceSpec = {
       ? `${day(r.dateVisite)} · prochaine échéance ${day(r.prochaineEcheance)}`
       : `${day(r.dateEmission)} → ${day(r.dateExpiration)}`,
   badge: (r) => (r.kind === 'visit' ? labelOf(APTITUDES, r.resultatAptitude) : r.statut),
-  summary: (rows) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const latest = rows.filter((r) => r.kind === 'visit').sort((a, b) => String(b.dateVisite).localeCompare(String(a.dateVisite)))[0];
-    return [
-      ['Aptitude actuelle', latest ? labelOf(APTITUDES, latest.resultatAptitude) : '—'],
-      ['Prochaine visite', latest?.prochaineEcheance ? day(latest.prochaineEcheance) : '—'],
-      ['Certificats expirés', rows.filter((r) => r.kind === 'certificate' && r.dateExpiration && String(r.dateExpiration) < today).length],
-    ];
-  },
   files: (r) =>
     r.kind === 'visit'
       ? [{ key: 'fitness', label: 'Fiche d’aptitude (PDF)', name: 'fiche-aptitude', path: `/api/hrm/medical/visits/${enc(r.id)}/fitness-certificate` }]
@@ -506,13 +476,239 @@ const skills: ResourceSpec = {
   ],
 };
 
+/* Headers of the web pages (dark card, tiles, charts), with the web's own calculations. */
+
+const num = (value: unknown) => Number(value ?? 0) || 0;
+const yearOf = (value: unknown) => String(value ?? '').slice(0, 4);
+const today = () => new Date().toISOString().slice(0, 10);
+const bars = (entries: [string, number][]): [string, string, number][] => {
+  const max = Math.max(1, ...entries.map(([, value]) => value));
+  return entries.map(([label, value]) => [label, money(value), value / max]);
+};
+
+const expenseHeader: Partial<ResourceSpec> = {
+  note: 'Saisie, suivi de remboursement et historique.',
+  rows: (data) => {
+    const lines = list((data as Row).lines);
+    return list((data as Row).reports).map((r) => ({ ...r, lineCount: lines.filter((l) => l.expenseReportId === r.id).length }));
+  },
+  rowSubtitle: (r) => `${r.periode} · ${money(r.totalMontant)} · ${r.lineCount} ligne(s)`,
+  years: (r) => yearOf(r.periode),
+  hero: (rows, ctx, _data, year) => {
+    const due = rows.filter((r) => r.status === 'SUBMITTED' || r.status === 'APPROVED');
+    const reimbursed = sum(rows.filter((r) => r.status === 'REIMBURSED' && yearOf(r.periode) === year), 'totalMontant');
+    return {
+      eyebrow: ctx.tx('En cours de remboursement'),
+      title: money(sum(due, 'totalMontant')),
+      lines: [
+        ctx.tx('Montant que l\'entreprise vous doit'),
+        ctx.tx('{count} en attente de validation', { count: rows.filter((r) => r.status === 'SUBMITTED').length }),
+        ctx.tx('{count} approuvé · à payer', { count: rows.filter((r) => r.status === 'APPROVED').length }),
+        `${ctx.tx('Remboursé en {year}', { year })} : ${money(reimbursed)}`,
+      ],
+    };
+  },
+  charts: (rows, ctx, data, year) => {
+    const inYear = rows.filter((r) => yearOf(r.periode) === year);
+    const periods = [...new Set(inYear.map((r) => String(r.periode)))].sort();
+    const ids = new Set(inYear.map((r) => r.id));
+    const byCategory = new Map<string, number>();
+    for (const line of list((data as Row).lines)) {
+      if (!ids.has(String(line.expenseReportId))) continue;
+      const label = ctx.tx(labelOf(EXPENSE_CATEGORIES, String(line.categorie ?? 'AUTRES').toUpperCase()));
+      byCategory.set(label, (byCategory.get(label) ?? 0) + num(line.montant));
+    }
+    return [
+      { title: ctx.tx('Mes dépenses par mois'), figures: bars(periods.map((p) => [p, sum(inYear.filter((r) => r.periode === p), 'totalMontant')])) },
+      { title: ctx.tx('Répartition par catégorie'), figures: bars([...byCategory.entries()].sort((a, b) => b[1] - a[1])) },
+    ];
+  },
+};
+
+const loanHeader: Partial<ResourceSpec> = {
+  note: 'Demandes, échéanciers et historique de remboursement',
+  hero: (rows, ctx) => {
+    const active = rows.find((l) => l.status === 'IN_REPAYMENT') ?? rows.find((l) => l.status === 'APPROVED');
+    if (!active) {
+      return { eyebrow: ctx.tx('Aucun prêt actif'), title: '—', lines: [ctx.tx('Vous n\'avez aucun prêt en cours de remboursement.')] };
+    }
+    const total = num(active.montant);
+    const remaining = num(active.soldeRestant);
+    const monthly = num(active.mensualite);
+    const paid = monthly > 0 ? Math.round((total - remaining) / monthly) : 0;
+    return {
+      eyebrow: ctx.tx('Prêt actif'),
+      title: money(total),
+      progress: {
+        ratio: total > 0 ? (total - remaining) / total : 0,
+        left: ctx.tx('Remboursé'),
+        right: `${money(total - remaining)} / ${money(total)}`,
+      },
+      lines: [
+        ctx.tx('{n} mensualités', { n: num(active.nbEcheances) }),
+        `${ctx.tx('Mensualité')} : ${money(monthly)}`,
+        `${ctx.tx('Restant dû')} : ${money(remaining)}`,
+        `${ctx.tx('Échéances restantes')} : ${Math.max(0, num(active.nbEcheances) - paid)} / ${num(active.nbEcheances)}`,
+      ],
+    };
+  },
+  // Web rule: a third of the base salary, less the instalments already running.
+  kpis: (rows, ctx, data) => {
+    const salary = (data as Row).salaireBase;
+    const monthly = sum(rows.filter((l) => l.status === 'APPROVED' || l.status === 'IN_REPAYMENT'), 'mensualite');
+    return [
+      { label: ctx.tx('Demandes en attente'), value: String(rows.filter((l) => l.status === 'PENDING').length), sub: ctx.tx('en cours d\'examen') },
+      {
+        label: ctx.tx('Capacité mensuelle'),
+        value: salary == null ? '—' : money(Math.max(0, Math.round(num(salary) / 3) - monthly)),
+        sub: ctx.tx('XAF · plafond 33% salaire'),
+      },
+      { label: ctx.tx('Cumul emprunté'), value: money(sum(rows, 'montant')), sub: ctx.tx('XAF depuis le début') },
+      { label: ctx.tx('Taux d\'incidents'), value: String(rows.filter((l) => l.status === 'REJECTED').length), sub: ctx.tx('aucun · merci !') },
+    ];
+  },
+};
+
+const missionDays = (m: Row) => {
+  const span = +new Date(String(m.dateFin)) - +new Date(String(m.dateDebut));
+  return Number.isNaN(span) ? 0 : Math.max(1, Math.round(span / 86_400_000) + 1);
+};
+/** Whether the advance of a mission still needs settling, as on the web. */
+const needsSettling = (m: Row) => {
+  const r = m.reconciliation ?? {};
+  if (!num(r.advance) && !num(r.reportCount)) return false;
+  return (num(r.pendingExpenses) > 0 && num(r.approvedExpenses) < num(r.advance)) || num(r.balance) !== 0;
+};
+
+const missionHeader: Partial<ResourceSpec> = {
+  note: 'Notifications, validations et historique de vos déplacements.',
+  years: (m) => yearOf(m.dateDebut),
+  hero: (rows, ctx) => {
+    const now = today();
+    const ongoing = rows.find((m) => m.status === 'IN_PROGRESS');
+    const upcoming = rows
+      .filter((m) => m.status === 'APPROVED' && String(m.dateDebut) >= now)
+      .sort((a, b) => String(a.dateDebut).localeCompare(String(b.dateDebut)))[0];
+    const latest = rows
+      .filter((m) => m.status === 'APPROVED' || m.status === 'COMPLETED')
+      .sort((a, b) => String(b.dateDebut).localeCompare(String(a.dateDebut)))[0];
+    const mission = ongoing ?? upcoming ?? latest;
+    const year = now.slice(0, 4);
+    const worked = rows.filter((m) => ['APPROVED', 'IN_PROGRESS', 'COMPLETED'].includes(String(m.status)) && yearOf(m.dateDebut) === year);
+    const total = `${ctx.tx('Jours en mission cette année')} : ${worked.reduce((days, m) => days + missionDays(m), 0)}`;
+    if (!mission) {
+      return { eyebrow: ctx.tx('Aucune mission active'), title: '—', lines: [ctx.tx('Vos ordres de mission validés apparaîtront ici.'), total] };
+    }
+    return {
+      eyebrow: ctx.tx(ongoing ? 'Mission en cours' : upcoming ? 'Prochaine mission' : 'Dernière mission'),
+      title: String(mission.destination),
+      lines: [String(mission.objet ?? ''), `${day(mission.dateDebut)} → ${day(mission.dateFin)} · ${ctx.tx('{count} jours', { count: missionDays(mission) })}`, total].filter(Boolean),
+    };
+  },
+  kpis: (rows, ctx) => {
+    const done = rows.filter((m) => m.status === 'COMPLETED');
+    const advance = (m: Row) => num(m.reconciliation?.advance);
+    const justified = (m: Row) => num(m.reconciliation?.approvedExpenses);
+    const total = (items: Row[], of: (m: Row) => number) => money(items.reduce((value, m) => value + of(m), 0));
+    return [
+      { label: ctx.tx('Avances reçues'), value: total(rows, advance) },
+      { label: ctx.tx('Justifié (validé)'), value: total(rows, justified) },
+      { label: ctx.tx('Reliquat à reverser'), value: total(done, (m) => Math.max(0, advance(m) - justified(m))) },
+      { label: ctx.tx('À vous rembourser'), value: total(done, (m) => Math.max(0, justified(m) - advance(m))) },
+      { label: ctx.tx('À valider'), value: String(rows.filter((m) => m.status === 'PENDING_ACCEPTANCE').length) },
+      { label: ctx.tx('En cours'), value: String(rows.filter((m) => m.status === 'APPROVED' || m.status === 'IN_PROGRESS').length) },
+      { label: ctx.tx('Avances à régulariser'), value: String(rows.filter(needsSettling).length) },
+      { label: ctx.tx('Terminées'), value: String(done.length) },
+    ];
+  },
+};
+
+const overdue = (value: unknown) => Boolean(value) && String(value) < today();
+const latestVisit = (rows: Row[]) =>
+  rows.filter((r) => r.kind === 'visit').sort((a, b) => String(b.dateVisite).localeCompare(String(a.dateVisite)))[0];
+
+const medicalHeader: Partial<ResourceSpec> = {
+  note: 'Votre aptitude, vos échéances et vos certificats — au même endroit.',
+  hero: (rows, ctx) => {
+    const visit = latestVisit(rows);
+    if (!visit) {
+      return {
+        eyebrow: ctx.tx('Aptitude actuelle'),
+        title: '—',
+        lines: [ctx.tx('Aucune visite médicale enregistrée'), ctx.tx('Votre première visite d\'aptitude apparaîtra ici une fois saisie par la médecine du travail.')],
+      };
+    }
+    return {
+      eyebrow: ctx.tx('Aptitude actuelle'),
+      title: ctx.tx(labelOf(APTITUDES, visit.resultatAptitude)),
+      lines: [
+        [`${ctx.tx('Date visite')} · ${day(visit.dateVisite)}`, visit.medecin].filter(Boolean).join(' · '),
+        `${ctx.tx('Prochaine échéance')} : ${visit.prochaineEcheance ? day(visit.prochaineEcheance) : '—'}`,
+      ],
+    };
+  },
+  kpis: (rows, ctx) => {
+    const visit = latestVisit(rows);
+    const certificates = rows.filter((r) => r.kind === 'certificate');
+    const alerts =
+      rows.filter((r) => r.kind === 'visit' && overdue(r.prochaineEcheance)).length + certificates.filter((c) => overdue(c.dateExpiration)).length;
+    return [
+      { label: ctx.tx('Aptitude actuelle'), value: visit ? ctx.tx(labelOf(APTITUDES, visit.resultatAptitude)) : '—' },
+      { label: ctx.tx('Prochaine visite'), value: visit?.prochaineEcheance ? day(visit.prochaineEcheance) : '—' },
+      { label: ctx.tx('Certificats valides'), value: String(certificates.filter((c) => !overdue(c.dateExpiration)).length) },
+      { label: ctx.tx('Alertes'), value: String(alerts) },
+    ];
+  },
+};
+
+const worked = (t: Row) => num(t.heuresNormales) + num(t.heuresSupplementaires) + num(t.heuresNuit) + num(t.heuresWeekend);
+const TIME_HINTS: Record<string, string> = {
+  DRAFT: 'Brouillon — pensez à le soumettre pour validation.',
+  SUBMITTED: 'En attente de validation par votre manager.',
+  APPROVED: 'Validé — pris en compte dans votre paie.',
+  VALIDATED: 'Validé — pris en compte dans votre paie.',
+  REJECTED: 'Rejeté par votre manager. Consultez le motif ci-dessous.',
+};
+
+const timeHeader: Partial<ResourceSpec> = {
+  note: 'Déclarez vos heures, suivez leur validation et leur impact sur votre paie.',
+  period: 'month',
+  rows: at('timesheets'),
+  hero: (rows, ctx) => {
+    const sheet = rows[0];
+    if (!sheet) return { eyebrow: ctx.tx('Total déclaré'), title: '—', lines: [ctx.tx('Créez votre saisie de temps pour ce mois.')] };
+    return {
+      eyebrow: ctx.tx('Total déclaré'),
+      title: rows.reduce((total, t) => total + worked(t), 0).toFixed(1),
+      unit: 'h',
+      lines: [ctx.tx(labelOf(TIMESHEET_STATUS, sheet.status)), ctx.tx(TIME_HINTS[String(sheet.status)] ?? '')].filter(Boolean),
+    };
+  },
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('Total heures'), value: `${rows.reduce((total, t) => total + worked(t), 0).toFixed(1)} h`, sub: ctx.tx('Toutes catégories confondues') },
+    { label: ctx.tx('Heures supplémentaires'), value: `${sum(rows, 'heuresSupplementaires').toFixed(1)} h`, sub: ctx.tx('Majorées selon le Code du travail') },
+    { label: ctx.tx('Heures majorées'), value: `${(sum(rows, 'heuresNuit') + sum(rows, 'heuresWeekend')).toFixed(1)} h`, sub: ctx.tx('Nuit + week-end / férié') },
+    { label: ctx.tx('Absences non justifiées'), value: `${sum(rows, 'absencesNonJustifiees').toFixed(1)} j`, sub: ctx.tx('Déduites du salaire') },
+  ],
+  charts: (rows, ctx, data) => {
+    const history = list((data as Row).history);
+    const periods = [...new Set(history.map((t) => String(t.periode)))].sort().slice(-6);
+    const totals = periods.map((p): [string, number] => [p, history.filter((t) => t.periode === p).reduce((total, t) => total + worked(t), 0)]);
+    const max = Math.max(1, ...totals.map(([, value]) => value));
+    return [
+      { title: ctx.tx('Tendance — 6 derniers mois'), figures: totals.map(([p, value]): [string, string, number] => [p, `${value} h`, value / max]) },
+      { title: ctx.tx('Impact sur votre paie'), figures: payImpact(rows[0]) },
+    ];
+  },
+};
+
 export const EMPLOYEE_RESOURCES: ResourceSpec[] = [
   payslips,
-  expenses,
-  loans,
-  timesheets,
-  missions,
-  medical,
+  { ...expenses, ...expenseHeader },
+  { ...loans, ...loanHeader },
+  { ...timesheets, ...timeHeader },
+  { ...missions, ...missionHeader },
+  { ...medical, ...medicalHeader },
   trainings,
   reviews,
   skills,
