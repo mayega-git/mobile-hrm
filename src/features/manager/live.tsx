@@ -11,7 +11,7 @@ import { KpiGrid, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
 import { colors, TOUCH_TARGET_MIN } from '@/shared/ui/theme';
 
-import { APTITUDES, labelOf, LEAVE_STATUS, LEAVE_TYPES } from '../employee/labels';
+import { labelOf, LEAVE_STATUS, LEAVE_TYPES } from '../employee/labels';
 import { RoleScreen } from '../employee/self-kit';
 
 /** Manager tabs on real records, same content as the web manager pages. */
@@ -102,6 +102,7 @@ const grid = StyleSheet.create({
 });
 
 export function ManagerScheduleLive() {
+  const say = useWebMessages('manager');
   const [month, setMonth] = useState(currentMonth);
   const [selected, setSelected] = useState<string | null>(null);
   const team = useResource<Row[]>('/api/hrm/employees/team');
@@ -111,7 +112,7 @@ export function ManagerScheduleLive() {
     <RoleScreen
       slug="manager"
       testID="manager-schedule-screen"
-      title="Planning de l’équipe"
+      title={say('teamSchedule.title')}
       reload={() => {
         team.reload();
         leaves.reload();
@@ -124,6 +125,9 @@ export function ManagerScheduleLive() {
       <Status resource={team} empty={team.data?.length === 0 && 'Aucun collaborateur rattaché.'} />
       <Status resource={leaves} />
       {leaves.data ? <MonthGrid month={month} leaves={leaves.data} selected={selected} onSelect={setSelected} /> : null}
+      {leaves.data && leaves.data.length === 0 ? <Text style={styles.muted}>{say('teamSchedule.empty')}</Text> : null}
+      {/* Legend of the web page, in words. */}
+      <Text style={styles.muted}>{`${say('teamSchedule.legend')} : ${[...Object.values(LEAVE_TYPES), LEAVE_STATUS.PENDING!].join(' · ')}`}</Text>
       {leaves.data && selected?.startsWith(month) ? (
         <WhiteCard style={styles.gap}>
           <Text style={styles.title}>{`Absents le ${day(selected)}`}</Text>
@@ -157,34 +161,35 @@ export function ManagerAlertsLive() {
   const compliance = useResource<Compliance>('/api/hrm/manager/compliance');
   const data = compliance.data;
   const [now] = useState(() => Date.now());
-  const remaining = (date: string) => {
-    const days = Math.ceil((Date.parse(date) - now) / DAY_MS);
-    return days < 0 ? `Dépassée de ${-days} j` : `Dans ${days} j`;
-  };
+  const say = useWebMessages('manager');
+  const daysLeft = (date: unknown) => (date ? Math.ceil((Date.parse(String(date)) - now) / DAY_MS) : null);
+  // Past the date: late; otherwise, or without a date, soon. Same two states as the web table.
+  const level = (date: unknown) => say((daysLeft(date) ?? 0) < 0 ? 'compliance.overdue' : 'compliance.dueSoon');
+  const line = (label: string, value: unknown) => `${say(`compliance.${label}`)} : ${value ?? '—'}`;
 
   return (
-    <RoleScreen slug="manager" testID="manager-alerts-screen" title="Alertes de conformité" reload={compliance.reload}>
+    <RoleScreen slug="manager" testID="manager-alerts-screen" title={say('compliance.title')} reload={compliance.reload}>
       <Status resource={compliance} />
       {data ? (
         <>
-          <Text style={styles.title}>Contrats et périodes d’essai</Text>
-          {data.contractAlerts.length === 0 ? <Text style={styles.muted}>Aucune échéance de contrat.</Text> : null}
+          <Text style={styles.title}>{say('compliance.contracts')}</Text>
+          {data.contractAlerts.length === 0 ? <Text style={styles.muted}>{say('compliance.emptyContracts')}</Text> : null}
           {data.contractAlerts.map((c) => (
             <Line
               key={c.id}
               title={String(c.employeeName ?? '—')}
-              subtitle={`${c.type} · ${c.dateFin ? `fin le ${day(c.dateFin)}` : 'période d’essai'}`}
-              badge={c.dateFin ? remaining(c.dateFin) : 'À échéance'}
+              subtitle={[line('type', c.type), line('endDate', c.dateFin ? day(c.dateFin) : null), line('daysLeft', daysLeft(c.dateFin))].join(' · ')}
+              badge={level(c.dateFin)}
             />
           ))}
-          <Text style={styles.title}>Visites médicales</Text>
-          {data.medicalAlerts.length === 0 ? <Text style={styles.muted}>Aucune visite à planifier.</Text> : null}
+          <Text style={styles.title}>{say('compliance.medical')}</Text>
+          {data.medicalAlerts.length === 0 ? <Text style={styles.muted}>{say('compliance.emptyMedical')}</Text> : null}
           {data.medicalAlerts.map((v) => (
             <Line
               key={String(v.id ?? v.employeeId)}
               title={String(v.employeeName ?? '—')}
-              subtitle={`${labelOf(APTITUDES, v.resultatAptitude)} · échéance ${day(v.prochaineEcheance)}`}
-              badge={v.prochaineEcheance ? remaining(v.prochaineEcheance) : 'À échéance'}
+              subtitle={[line('lastVisit', v.dateVisite ? day(v.dateVisite) : null), line('nextCheckDate', v.prochaineEcheance ? day(v.prochaineEcheance) : null), line('daysLeft', daysLeft(v.prochaineEcheance))].join(' · ')}
+              badge={level(v.prochaineEcheance)}
             />
           ))}
         </>
