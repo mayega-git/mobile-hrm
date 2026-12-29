@@ -4,7 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { InvitationAcceptScreen, LoginPreviewScreen, SessionProvider, useCan } from '@/features/auth';
+import { LoginPreviewScreen, SessionProvider, useCan } from '@/features/auth';
 import { DoctorCockpitView } from '@/features/doctor/DoctorViews';
 import { ManagerTeamView } from '@/features/manager/ManagerViews';
 import { apiRequest } from '@/shared/api/client';
@@ -55,23 +55,18 @@ function renderWithProviders(ui: React.ReactElement, account?: 'employee') {
 }
 
 describe('smoke tests', () => {
-  it('signs in against a real server only, and switches FR <-> EN', async () => {
+  it('offers the two entries of the web login page, and switches FR <-> EN', async () => {
     await renderWithProviders(<LoginPreviewScreen />);
 
-    expect(screen.getByText('Bienvenue chez vous')).toBeTruthy();
-    expect(screen.queryByTestId('bff-url-input')).toBeNull();
-    expect(screen.getByTestId('accept-invitation-btn')).toBeTruthy();
-    for (const gone of ['demo-shortcuts-card', 'mock-data-switch', 'demo-employee-btn', 'demo-hr-admin-btn']) {
+    expect(screen.getByTestId('sso-sign-in')).toBeTruthy();
+    expect(screen.getByTestId('sso-create')).toBeTruthy();
+    // Password, second factor, organisation and invitation all belong to the portal.
+    for (const gone of ['login-email-input', 'login-password-input', 'accept-invitation-btn', 'bff-url-input']) {
       expect(screen.queryByTestId(gone)).toBeNull();
     }
 
     await fireEvent.press(screen.getByTestId('toggle-language-button'));
-    expect(screen.getByText('Welcome back')).toBeTruthy();
-  });
-
-  it('renders the invitation acceptance screen', async () => {
-    await renderWithProviders(<InvitationAcceptScreen />);
-    expect(screen.getByTestId('accept-invitation-submit')).toBeTruthy();
+    expect(screen.getByText('Sign in with Yowyob')).toBeTruthy();
   });
 
   it('renders the manager and doctor screens', async () => {

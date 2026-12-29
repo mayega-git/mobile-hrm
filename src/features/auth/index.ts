@@ -1,4 +1,3 @@
-export { InvitationAcceptScreen } from './InvitationAcceptScreen';
 export { LoginPreviewScreen } from './LoginPreviewScreen';
 export {
   SessionProvider,

@@ -1,5 +1,4 @@
 import { loanProgress, loanSchedule, SCHEDULE_CSV } from '@/features/hr/shared';
-import { apiRequest } from '@/shared/api/client';
 import { day, money, post, text } from '@/shared/resource/api';
 import type { ResourceSpec, Row } from '@/shared/resource/types';
 
