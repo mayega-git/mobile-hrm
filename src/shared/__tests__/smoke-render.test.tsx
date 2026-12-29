@@ -70,7 +70,8 @@ describe('smoke tests', () => {
 
   it('renders the manager and doctor screens', async () => {
     await renderWithProviders(<ManagerTeamView />, 'employee');
-    expect(await screen.findByText('Aucun collaborateur rattaché.')).toBeTruthy();
+    expect(await screen.findByText('Membres d\'équipe')).toBeTruthy();
+    expect(screen.getByTestId('go-schedule')).toBeTruthy();
 
     await renderWithProviders(<DoctorCockpitView />, 'employee');
     expect(await screen.findByText('Aucune visite à planifier.')).toBeTruthy();

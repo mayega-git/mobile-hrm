@@ -3,10 +3,11 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useCan } from '@/features/auth';
+import { useWebMessages } from '@/shared/i18n/useWebMessages';
 import { day, useResource } from '@/shared/resource/api';
 import { Line, Status, styles } from '@/shared/resource/components';
 import type { Row } from '@/shared/resource/types';
-import { HeroDarkCard, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
+import { KpiGrid, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
 import { colors, TOUCH_TARGET_MIN } from '@/shared/ui/theme';
 
@@ -26,8 +27,10 @@ export function shiftMonth(month: string, delta: number) {
   return new Date(Date.UTC(year!, value! - 1 + delta, 1)).toISOString().slice(0, 7);
 }
 
+/** Same blocks as the web page: three figures, then the two shortcuts. */
 export function ManagerDashboardLive() {
   const router = useRouter();
+  const say = useWebMessages('manager');
   const team = useResource<Row[]>('/api/hrm/employees/team');
   const canLeaves = useCan('hrm:leave:read');
   const canCompliance = useCan('hrm:contract:read');
@@ -35,41 +38,25 @@ export function ManagerDashboardLive() {
   const compliance = useResource<Compliance>(canCompliance ? '/api/hrm/manager/compliance' : null);
 
   const pending = (leaves.data ?? []).filter((l) => l.status === 'PENDING').length;
-  const alerts = compliance.data
-    ? compliance.data.contractAlerts.length + compliance.data.medicalAlerts.length
-    : null;
+  const alerts = (compliance.data?.contractAlerts.length ?? 0) + (compliance.data?.medicalAlerts.length ?? 0);
   const reload = () => {
     team.reload();
     leaves.reload();
     compliance.reload();
   };
-  const stats: [string, number | null][] = [
-    ['Effectif de mon équipe', team.data?.length ?? null],
-    ['Congés en attente ce mois-ci', leaves.data ? pending : null],
-    ['Alertes de conformité', alerts],
-  ];
 
   return (
-    <RoleScreen slug="manager" testID="manager-team-screen" title="Mon équipe" reload={reload}>
-      <HeroDarkCard>
-        {stats.map(([label, value]) => (
-          <View key={label} style={styles.row}>
-            <Text style={[styles.muted, styles.flex]}>{label}</Text>
-            <Text style={styles.badge}>{value ?? '—'}</Text>
-          </View>
-        ))}
-      </HeroDarkCard>
-      <Text style={styles.title}>Collaborateurs directs</Text>
-      <Status resource={team} empty={team.data?.length === 0 && 'Aucun collaborateur rattaché.'} />
-      {(team.data ?? []).map((person) => (
-        <Line
-          key={person.id}
-          testID={`row-${person.id}`}
-          title={nameOf(person)}
-          subtitle={[person.matricule, person.departmentCode].filter(Boolean).join(' · ')}
-          onPress={() => router.push(`/r/employees/${encodeURIComponent(person.id)}` as never)}
-        />
-      ))}
+    <RoleScreen slug="manager" testID="manager-team-screen" title={say('dashboard.title')} reload={reload}>
+      <Status resource={team} />
+      <KpiGrid
+        items={[
+          { label: say('dashboard.teamSize'), value: String(team.data?.length ?? 0) },
+          { label: say('dashboard.pendingLeaves'), value: String(pending) },
+          { label: say('dashboard.complianceAlerts'), value: String(alerts) },
+        ]}
+      />
+      <PrimaryButton testID="go-schedule" variant="outline" label={say('dashboard.goToSchedule')} onPress={() => router.push('/(manager)/schedule' as never)} />
+      <PrimaryButton testID="go-alerts" variant="outline" label={say('dashboard.goToCompliance')} onPress={() => router.push('/(manager)/alerts' as never)} />
     </RoleScreen>
   );
 }
