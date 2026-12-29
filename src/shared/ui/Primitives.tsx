@@ -114,10 +114,10 @@ export function BrandHeader({
 
       {title ? (
         <View style={styles.titleBlock}>
-          {subtitle ? <Text style={styles.headerSubtitle}>{subtitle}</Text> : null}
           <Text accessibilityRole="header" style={styles.headerTitle}>
             {title}
           </Text>
+          {subtitle ? <Text style={styles.headerSubtitle}>{subtitle}</Text> : null}
         </View>
       ) : null}
     </View>
@@ -419,6 +419,17 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     letterSpacing: -0.4,
   },
+  heroEyebrow: { fontSize: 12, fontWeight: '600', color: '#FFB066', textTransform: 'uppercase' },
+  heroTitle: { fontSize: 28, fontWeight: '800', color: '#FFFFFF' },
+  heroLine: { fontSize: 13, color: '#D9CFC3' },
+  heroProgress: { gap: 4 },
+  heroTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+  heroFill: { height: 6, backgroundColor: '#FFB066' },
+  heroEnds: { flexDirection: 'row', justifyContent: 'space-between' },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  kpiTile: { flexGrow: 1, flexBasis: '46%', backgroundColor: colors.surface, borderRadius: radius.lg, padding: 12, gap: 2 },
+  kpiLabel: { fontSize: 11, color: colors.textSecondary },
+  kpiValue: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
   heroCard: {
     backgroundColor: colors.heroDark,
     borderRadius: radius.xl,
@@ -545,3 +556,55 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
 });
+
+/** The dark card at the top of a web list page. */
+export type HeroSpec = {
+  eyebrow: string;
+  title: string;
+  unit?: string;
+  lines?: string[];
+  progress?: { ratio: number; left: string; right: string };
+};
+
+export function HeroCard({ eyebrow, title, unit, lines, progress }: HeroSpec) {
+  return (
+    <HeroDarkCard>
+      <Text style={styles.heroEyebrow}>{eyebrow}</Text>
+      <Text style={styles.heroTitle}>
+        {title}
+        {unit ? <Text style={styles.heroLine}>{` ${unit}`}</Text> : null}
+      </Text>
+      {progress ? (
+        <View style={styles.heroProgress}>
+          <View style={styles.heroTrack}>
+            <View style={[styles.heroFill, { width: `${Math.round(Math.min(1, Math.max(0, progress.ratio)) * 100)}%` }]} />
+          </View>
+          <View style={styles.heroEnds}>
+            <Text style={styles.heroLine}>{progress.left}</Text>
+            <Text style={styles.heroLine}>{progress.right}</Text>
+          </View>
+        </View>
+      ) : null}
+      {(lines ?? []).map((line) => (
+        <Text key={line} style={styles.heroLine}>{line}</Text>
+      ))}
+    </HeroDarkCard>
+  );
+}
+
+export type KpiSpec = { label: string; value: string; sub?: string };
+
+/** The KPI row of the web, two tiles per line. */
+export function KpiGrid({ items }: { items: KpiSpec[] }) {
+  return (
+    <View style={styles.kpiGrid}>
+      {items.map((item) => (
+        <View key={item.label} style={styles.kpiTile}>
+          <Text style={styles.kpiLabel}>{item.label}</Text>
+          <Text style={styles.kpiValue}>{item.value}</Text>
+          {item.sub ? <Text style={styles.kpiLabel}>{item.sub}</Text> : null}
+        </View>
+      ))}
+    </View>
+  );
+}

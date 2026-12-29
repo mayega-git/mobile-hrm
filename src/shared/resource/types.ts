@@ -1,3 +1,4 @@
+import type { HeroSpec, KpiSpec } from '@/shared/ui/Primitives';
 import type { Tx } from '@/shared/i18n/tx';
 import type { Field, Option } from '@/shared/ui/FormSheet';
 
@@ -110,6 +111,11 @@ export type ResourceSpec = Lines & {
   id?: (row: Row) => string;
   filter?: { value: (row: Row) => string; options: Record<string, string> };
   summary?: (rows: Row[], ctx: Ctx) => Summary[];
+  /** Dark card and KPI tiles shown at the top of the web page. */
+  hero?: (rows: Row[], ctx: Ctx, data: unknown) => HeroSpec | null;
+  kpis?: (rows: Row[], ctx: Ctx, data: unknown) => KpiSpec[];
+  /** Year selector of the web page. */
+  years?: (row: Row) => string | undefined;
   /** Figures that need further reads, shown under the list summary. */
   stats?: (rows: Row[], ctx: Ctx) => Promise<Summary[]>;
   /** Second filter, its choices being the values found in the rows. */

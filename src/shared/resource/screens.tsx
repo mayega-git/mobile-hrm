@@ -6,7 +6,7 @@ import { shareFile } from '@/shared/files/files';
 import { Bar } from '@/shared/ui/Bar';
 import { FileActions } from '@/shared/ui/FileActions';
 import { Form as FormBody, toBody } from '@/shared/ui/FormSheet';
-import { PillTabs, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
+import { HeroCard, KpiGrid, PillTabs, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
 import { Text, TextInput } from '@/shared/ui/Text';
 
 import { currentPeriod, errorText, shiftPeriod, text, useResource } from './api';
@@ -137,6 +137,7 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('ALL');
   const [group, setGroup] = useState('ALL');
+  const [year, setYear] = useState('');
   const [stats, setStats] = useState<Summary[]>([]);
   useEffect(() => {
     if (!spec.stats || resource.data === null) return;
@@ -155,8 +156,15 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
   const rows = toRows(spec, resource.data, ctx);
   const needle = search.trim().toLowerCase();
   const groups = spec.groups ? [...new Set(rows.map((row) => spec.groups!.value(row, ctx)).filter(Boolean))].sort() : [];
+  // Most recent year first; the current one is preselected when it has records.
+  const years = spec.years ? [...new Set(rows.map((row) => spec.years!(row)).filter((value): value is string => Boolean(value)))].sort().reverse() : [];
+  const thisYear = String(new Date().getFullYear());
+  const activeYear = years.includes(year) ? year : years.includes(thisYear) ? thisYear : (years[0] ?? '');
+  const hero = spec.hero && resource.data !== null ? spec.hero(rows, ctx, resource.data) : null;
+  const kpis = spec.kpis && resource.data !== null ? spec.kpis(rows, ctx, resource.data) : [];
   const shown = rows.filter(
     (row) =>
+      (!spec.years || !activeYear || spec.years(row) === activeYear) &&
       (!spec.filter || tab === 'ALL' || spec.filter.value(row) === tab) &&
       (!spec.groups || group === 'ALL' || spec.groups.value(row, ctx) === group) &&
       (!needle ||
@@ -202,7 +210,12 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
           <PrimaryButton label="›" variant="outline" testID="period-next" onPress={() => setPeriod(shiftPeriod(spec.period!, period, 1))} />
         </View>
       ) : null}
+      {hero ? <HeroCard {...hero} /> : null}
+      {kpis.length > 0 ? <KpiGrid items={kpis} /> : null}
       {spec.summary && rows.length > 0 ? <Figures figures={spec.summary(rows, ctx)} tx={tx} /> : null}
+      {years.length > 1 ? (
+        <PillTabs options={years.map((value) => ({ id: value, label: value }))} value={activeYear} onChange={setYear} />
+      ) : null}
       {stats.length > 0 ? <Figures figures={stats} tx={tx} /> : null}
       {rows.length > 3 ? (
         <TextInput accessibilityLabel={tx('Rechercher')} placeholder={tx('Rechercher')} value={search} onChangeText={setSearch} />
