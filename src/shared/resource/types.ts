@@ -106,6 +106,8 @@ export type ResourceSpec = Lines & {
   periodParam?: string;
   /** Short explanation shown above the list. */
   note?: string;
+  /** Web empty state of the list. */
+  empty?: string;
   /** Sibling screens reached from the list. */
   links?: [label: string, resourceKey: string, permission?: string][];
   /** When the payload is not an array. */

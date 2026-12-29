@@ -13,6 +13,7 @@ const dashboard = (key: string, title: string): ResourceSpec => ({
   title,
   note: key === 'kpi' ? 'Suivi des indicateurs clés de performance des Ressources Humaines' : 'Tableau de bord analytique de l\'organisation',
   permission: 'hrm:kpi:read',
+  empty: 'Aucun indicateur capturé',
   list: () => `${API}/kpi`,
   rows: latestFirst,
   summary: (rows) => {

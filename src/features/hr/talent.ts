@@ -52,6 +52,7 @@ const skills: ResourceSpec = {
   title: 'Compétences',
   note: 'Référentiel, cartographie et plans de développement.',
   permission: 'hrm:skill:read',
+  empty: 'Aucune compétence définie.',
   list: () => `${API}/skills`,
   item: (id) => `${API}/skills/${enc(id)}`,
   stats: async (list, ctx) => {
@@ -121,6 +122,7 @@ const recruitment: ResourceSpec = {
   title: 'Recrutement',
   note: 'Pipeline de talents, offres ouvertes et entretiens.',
   permission: 'hrm:recruitment:read',
+  empty: 'Aucune offre publiée.',
   list: () => `${API}/job-offers`,
   item: (id) => `${API}/job-offers/${enc(id)}`,
   stats: async (offers) => {
@@ -329,6 +331,7 @@ const reviews: ResourceSpec = {
   note: 'Campagnes périodiques, objectifs et plans de carrière.',
   permission: 'hrm:review:read',
   period: 'quarter',
+  empty: 'Aucune évaluation pour cette période.',
   list: () => `${API}/reviews`,
   item: (id) => `${API}/reviews/${enc(id)}`,
   rowTitle: (r, ctx) => ctx.nameOf(r.employeeId),
@@ -436,6 +439,7 @@ const trainings: ResourceSpec = {
   note: 'Catalogue de formations et suivi des inscriptions.',
   permission: 'hrm:training:read',
   links: [['Demandes en attente', 'training-requests', trainingManage]],
+  empty: 'Aucune session de formation.',
   list: () => `${API}/trainings`,
   item: (id) => `${API}/trainings/${enc(id)}`,
   rowTitle: (t) => text(t.intitule),
@@ -533,6 +537,7 @@ const budgets: ResourceSpec = {
   permission: 'hrm:budget:read',
   period: 'year',
   periodParam: 'annee',
+  empty: 'Aucun budget alloué pour cette année.',
   list: () => `${API}/training-budgets`,
   rowTitle: (b) => `Exercice ${b.annee}`,
   rowSubtitle: (b, ctx) =>

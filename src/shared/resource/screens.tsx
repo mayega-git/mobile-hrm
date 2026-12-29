@@ -264,7 +264,7 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
       {spec.csv && shown.length > 0 ? (
         <PrimaryButton testID="export-csv" label={tx('Exporter (CSV)')} variant="outline" onPress={exportCsv} />
       ) : null}
-      <Status resource={resource} empty={allowed && resource.data !== null && shown.length === 0 && 'Aucun élément pour le moment.'} />
+      <Status resource={resource} empty={allowed && resource.data !== null && shown.length === 0 && (spec.empty ?? 'Aucun élément pour le moment.')} />
       {shown.map((row, index) => {
         const id = idOf(spec, row);
         const badge = spec.badge?.(row);

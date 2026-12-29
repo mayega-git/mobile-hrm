@@ -88,6 +88,7 @@ const contracts: ResourceSpec = {
   title: 'Contrats',
   note: 'Suivi des contrats, avenants et fins de période d\'essai',
   permission: 'hrm:contract:read',
+  empty: 'Aucun contrat trouvé.',
   list: () => `${API}/contracts`,
   id: (c) => `${c.employeeId}~${c.id}`,
   item: (id) => {
@@ -330,6 +331,7 @@ const employees: ResourceSpec = {
     { label: ctx.tx('Suspendus'), value: String(rows.filter((e) => e.status === 'SUSPENDED').length) },
   ],
   permission: ['hrm:employee:read', 'hrm:employee:create', 'hrm:recruitment:create'],
+  empty: 'Aucun employé pour l\'instant.',
   list: (ctx) => (ctx.can('hrm:employee:read') ? `${API}/employees` : null),
   item: (id) => `${API}/employees/${enc(id)}/profile`,
   rowTitle: (e) => text(e.actorDisplayName ?? e.matricule),

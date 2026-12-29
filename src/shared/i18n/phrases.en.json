@@ -934,5 +934,20 @@
  "Évaluées": "Evaluated",
  "à anticiper": "to anticipate",
  "à approuver": "to approve",
- "Période d’essai": "Trial period"
+ "Période d’essai": "Trial period",
+ "Aucun budget alloué pour cette année.": "No allocation for this year.",
+ "Aucun certificat enregistré.": "No certificate recorded.",
+ "Aucun contrat trouvé.": "No contracts found.",
+ "Aucun indicateur capturé": "No indicators captured",
+ "Aucun pointage pour cette période.": "No timesheet for this period.",
+ "Aucun prêt ou avance trouvé": "No loans or advances found",
+ "Aucune compétence définie.": "No skill defined yet.",
+ "Aucune convocation.": "No summons.",
+ "Aucune déclaration enregistrée.": "No declaration on record.",
+ "Aucune note de frais.": "No expense report.",
+ "Aucune offre publiée.": "No published offer.",
+ "Aucune session de formation.": "No training session.",
+ "Aucune visite enregistrée.": "No visit recorded.",
+ "Aucune évaluation pour cette période.": "No review for this period.",
+ "Aucun ordre de mission.": "No mission order."
 }
