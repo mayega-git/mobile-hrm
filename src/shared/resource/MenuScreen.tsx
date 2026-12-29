@@ -10,6 +10,7 @@ import { hasPermission } from '@/shared/lib/permissions';
 import type { RoleSlug } from '@/shared/lib/roles';
 import { Text } from '@/shared/ui/Text';
 
+import { AccountFooter, SpaceSwitch } from './account';
 import { Line, Screen, styles } from './components';
 import { MENUS } from './menu';
 import { ROLE_TABS } from './tabs';
@@ -31,6 +32,7 @@ function Menu({ space, tab }: { space: RoleSlug; tab: boolean }) {
 
   return (
     <Screen title={tab ? 'Plus' : 'Menu'} testID="menu-screen" root={tab}>
+      <SpaceSwitch space={space} />
       {MENUS[space]!.map(({ section, items }) => {
         const visible = items.filter((i) => !inBar.has(i.href) && (!i.permission || hasPermission(permissions, i.permission)));
         return visible.length === 0 ? null : (
@@ -42,6 +44,7 @@ function Menu({ space, tab }: { space: RoleSlug; tab: boolean }) {
           </View>
         );
       })}
+      <AccountFooter space={space} />
     </Screen>
   );
 }

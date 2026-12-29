@@ -3,8 +3,6 @@ import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useSession } from '@/features/auth';
-import { logoutFromBff } from '@/shared/api/auth-api';
-import { useServer } from '@/shared/api/server';
 import { useActorHeaderActions } from '@/shared/hooks/use-actor-header-actions';
 import { hasPermission } from '@/shared/lib/permissions';
 import { day, useResource } from '@/shared/resource/api';
@@ -63,9 +61,8 @@ const signed = (value: number) => `${value > 0 ? '+' : ''}${decimal(value)}`;
 
 export function HrDirectorPilotageView({ slug = 'hr-director' }: { slug?: 'hr-admin' | 'hr-director' }) {
   const router = useRouter();
-  const { session, setSession } = useSession();
-  const { apiBaseUrl } = useServer();
-  const headerActions = useActorHeaderActions(slug);
+  const { session } = useSession();
+  const headerActions = useActorHeaderActions();
   const resource = useResource<Dashboard>('/api/hrm/dashboard');
   const [tab, setTab] = useState<'all' | 'urgent'>('all');
   const [today] = useState(() => new Date());
@@ -93,17 +90,6 @@ export function HrDirectorPilotageView({ slug = 'hr-director' }: { slug?: 'hr-ad
         <Status resource={resource} />
         {data ? <Blocks data={data} can={can} go={go} tab={tab} setTab={setTab} /> : null}
 
-        <PrimaryButton label="À propos et aide" variant="secondary" onPress={() => go('/help')} />
-        <PrimaryButton
-          label="Se déconnecter"
-          icon="log-out-outline"
-          variant="dangerSoft"
-          onPress={() => {
-            void logoutFromBff(apiBaseUrl);
-            setSession(null);
-            router.replace('/(auth)/login');
-          }}
-        />
       </ScrollView>
     </ScreenFrame>
   );

@@ -1,15 +1,12 @@
-import { useRouter } from 'expo-router';
 import React from 'react';
 import { RefreshControl, ScrollView } from 'react-native';
 
 import { useSession } from '@/features/auth';
-import { logoutFromBff } from '@/shared/api/auth-api';
 import { apiRequest } from '@/shared/api/client';
-import { useServer } from '@/shared/api/server';
 import { useActorHeaderActions } from '@/shared/hooks/use-actor-header-actions';
 import { styles } from '@/shared/resource/components';
 import type { RoleSlug } from '@/shared/lib/roles';
-import { BrandHeader, PrimaryButton, ScreenFrame } from '@/shared/ui/Primitives';
+import { BrandHeader, ScreenFrame } from '@/shared/ui/Primitives';
 import { colors } from '@/shared/ui/theme';
 
 /** Sample screen in demonstration mode, real records otherwise. */
@@ -32,10 +29,8 @@ export function RoleScreen({
   reload?: () => void;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
-  const { session, setSession } = useSession();
-  const { apiBaseUrl } = useServer();
-  const headerActions = useActorHeaderActions(slug);
+  const { session } = useSession();
+  const headerActions = useActorHeaderActions();
   const firstName = session?.user.fullName?.split(' ')[0] ?? '';
 
   return (
@@ -53,17 +48,6 @@ export function RoleScreen({
           reload ? <RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.primary} /> : undefined
         }>
         {children}
-        <PrimaryButton label="À propos et aide" variant="secondary" onPress={() => router.push('/help' as never)} />
-        <PrimaryButton
-          label="Se déconnecter"
-          icon="log-out-outline"
-          variant="dangerSoft"
-          onPress={() => {
-            void logoutFromBff(apiBaseUrl);
-            setSession(null);
-            router.replace('/(auth)/login');
-          }}
-        />
       </ScrollView>
     </ScreenFrame>
   );

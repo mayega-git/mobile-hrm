@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, 
 
 import { i18n } from '@/shared/i18n';
 import { translate, useTx } from '@/shared/i18n/tx';
+import { HeaderTools } from '@/shared/ui/HeaderTools';
 import { Icon } from '@/shared/ui/Icon';
 import { BrandHeader, PrimaryButton, ScreenFrame, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
@@ -30,7 +31,7 @@ export function Screen({
 }) {
   return (
     <ScreenFrame testID={testID}>
-      <BrandHeader title={title} onBack={root ? undefined : onBack} />
+      <BrandHeader title={title} onBack={root ? undefined : onBack} rightAction={root ? <HeaderTools /> : undefined} />
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>

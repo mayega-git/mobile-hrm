@@ -1,14 +1,12 @@
 import * as Linking from 'expo-linking';
 import { router, type Href } from 'expo-router';
 import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { EmployeeInviteModal } from '@/features/admin/components/EmployeeInviteModal';
 import { useSession } from '@/features/auth';
-import { logoutFromBff } from '@/shared/api/auth-api';
-import { useServer } from '@/shared/api/server';
 import { useActorHeaderActions } from '@/shared/hooks/use-actor-header-actions';
+import { AccountFooter, SpaceSwitch } from '@/shared/resource/account';
 import { useTx } from '@/shared/i18n/tx';
 import { publicEnv } from '@/shared/lib/env';
 import { getRoleDisplayLabel } from '@/shared/lib/roles';
@@ -36,7 +34,7 @@ function LinkCard({ label, onPress, testID }: { label: string; onPress: () => vo
 }
 
 function Page({ testID, title, back, children }: { testID: string; title: string; back?: boolean; children: React.ReactNode }) {
-  const headerActions = useActorHeaderActions('admin');
+  const headerActions = useActorHeaderActions();
   const tx = useTx();
   return (
     <ScreenFrame testID={testID}>
@@ -125,7 +123,7 @@ export function SystemAdminUsersView() {
 }
 
 export function SystemAdminAccountsView() {
-  const headerActions = useActorHeaderActions('admin');
+  const headerActions = useActorHeaderActions();
   const {
     invitationRequests,
     memberships,
@@ -369,10 +367,6 @@ export function SystemAdminRoleView({ roleId }: { roleId: string }) {
 }
 
 export function SystemAdminMoreView() {
-  const { i18n } = useTranslation('mobile');
-  const { apiBaseUrl } = useServer();
-  const { setSession } = useSession();
-  const language = i18n.language.startsWith('en') ? 'en' : 'fr';
   const tx = useTx();
 
   return (
@@ -382,21 +376,8 @@ export function SystemAdminMoreView() {
       <LinkCard label={tx('Gestion de la paie')} onPress={() => void Linking.openURL(PAYROLL_URL)} />
       <LinkCard testID="more-help" label={tx('À propos et aide')} onPress={() => open('/help')} />
       <LinkCard testID="more-profile" label={tx('Mon profil')} onPress={() => open('/account-profile')} />
-      <PrimaryButton
-        label={tx('Langue : {code} (basculer)', { code: language.toUpperCase() })}
-        variant="secondary"
-        onPress={() => void i18n.changeLanguage(language === 'fr' ? 'en' : 'fr')}
-      />
-      <PrimaryButton
-        testID="sysadmin-sign-out"
-        label={tx('Se déconnecter')}
-        variant="dangerSoft"
-        onPress={() => {
-          void logoutFromBff(apiBaseUrl);
-          setSession(null);
-          router.replace('/(auth)/login');
-        }}
-      />
+      <SpaceSwitch space="admin" />
+      <AccountFooter space="admin" testID="sysadmin-sign-out" />
     </Page>
   );
 }

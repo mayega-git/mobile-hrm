@@ -10,7 +10,7 @@ import { useWebMessages } from '@/shared/i18n/useWebMessages';
 import { Icon } from '@/shared/ui/Icon';
 import { ScreenFrame, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
-import { colors, radius, spacing, TOUCH_TARGET_MIN } from '@/shared/ui/theme';
+import { colors, radius, spacing } from '@/shared/ui/theme';
 
 import { PortalButtons } from './PortalButtons';
 import { useSession } from './session-context';

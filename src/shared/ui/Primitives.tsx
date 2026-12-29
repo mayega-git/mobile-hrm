@@ -45,9 +45,6 @@ export function BrandHeader({
   subtitle,
   initials,
   badgeText,
-  onSwitchWorkspace,
-  switchLabel,
-  onOpenModules,
   onBack,
   rightAction,
 }: {
@@ -55,9 +52,6 @@ export function BrandHeader({
   subtitle?: string;
   initials?: string;
   badgeText?: string;
-  onSwitchWorkspace?: () => void;
-  switchLabel?: string;
-  onOpenModules?: () => void;
   onBack?: () => void;
   rightAction?: React.ReactNode;
 }) {
@@ -83,26 +77,6 @@ export function BrandHeader({
         </View>
 
         <View style={styles.headerActions}>
-          {onOpenModules && !onBack ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tous les modules"
-              testID="open-modules"
-              onPress={onOpenModules}
-              style={styles.modulesBtn}>
-              <Icon name="grid-outline" color={colors.primary} />
-            </Pressable>
-          ) : null}
-          {onSwitchWorkspace && switchLabel ? (
-            <Pressable
-              testID="workspace-switch-button"
-              accessibilityRole="button"
-              onPress={onSwitchWorkspace}
-              style={styles.switchPill}>
-              <Icon name="swap-horizontal" size={14} color={colors.primary} />
-              <Text style={styles.switchPillText}>{switchLabel}</Text>
-            </Pressable>
-          ) : null}
           {rightAction}
           {initials ? (
             <View style={styles.avatarCircle}>
@@ -367,31 +341,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: -spacing.sm,
   },
-  modulesBtn: {
-    width: TOUCH_TARGET_MIN,
-    height: TOUCH_TARGET_MIN,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   headerActions: {
     flexDirection: 'row',
     marginLeft: 'auto',
     alignItems: 'center',
     gap: spacing.sm,
-  },
-  switchPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfacePeach,
-  },
-  switchPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.primary,
   },
   avatarCircle: {
     width: 38,

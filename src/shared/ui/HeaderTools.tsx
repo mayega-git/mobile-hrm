@@ -1,5 +1,6 @@
-import { useRouter } from 'expo-router';
+import { router } from 'expo-router';
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useCan } from '@/features/auth';
@@ -10,9 +11,10 @@ import { colors, TOUCH_TARGET_MIN } from '@/shared/ui/theme';
 
 export type Notifications = { total: number; buckets: { pendingAcceptance: number; declined: number; expensesToApprove: number } };
 
-/** The web top bar tools: pending-work bell and employee search. */
+/** The web top bar tools: employee search, language, help and pending-work bell. */
 export function HeaderTools() {
-  const router = useRouter();
+  const { i18n } = useTranslation();
+  const language = i18n.language.startsWith('en') ? 'en' : 'fr';
   const canSearch = useCan('hrm:employee:read');
   const total = useResource<Notifications>('/api/hrm/notifications').data?.total ?? 0;
   return (
@@ -27,6 +29,22 @@ export function HeaderTools() {
           <Icon name="search-outline" color={colors.primary} />
         </Pressable>
       ) : null}
+      <Pressable
+        testID="toggle-language-button"
+        accessibilityRole="button"
+        accessibilityLabel={language === 'fr' ? 'English' : 'Français'}
+        onPress={() => void i18n.changeLanguage(language === 'fr' ? 'en' : 'fr')}
+        style={styles.button}>
+        <Text style={styles.count}>{language.toUpperCase()}</Text>
+      </Pressable>
+      <Pressable
+        testID="open-help"
+        accessibilityRole="button"
+        accessibilityLabel="Aide"
+        onPress={() => router.push('/help' as never)}
+        style={styles.button}>
+        <Icon name="information-circle-outline" color={colors.primary} />
+      </Pressable>
       <Pressable
         testID="open-notifications"
         accessibilityRole="button"
