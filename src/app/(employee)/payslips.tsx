@@ -1,5 +1,5 @@
-import { ResourceTab } from '@/features/resource-tab';
+import { MyPayslipsLive } from '@/features/employee/screens/MyPayslipsLive';
 
 export default function EmployeePayslipsRoute() {
-  return <ResourceTab resource="my-payslips" />;
+  return <MyPayslipsLive />;
 }
