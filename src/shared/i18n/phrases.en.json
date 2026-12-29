@@ -492,5 +492,9 @@
  "Expire le {date}": "Expires on {date}",
  "Note de frais · {label}": "Expense report · {label}",
  "Mission · {destination}": "Mission · {destination}",
- "Mission": "Mission"
+ "Mission": "Mission",
+ "Mode de paiement": "Payment method",
+ "Compte bancaire": "Bank account",
+ "Salaire de base": "Base salary",
+ "Supprimer": "Delete"
 }
