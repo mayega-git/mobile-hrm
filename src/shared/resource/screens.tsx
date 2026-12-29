@@ -126,6 +126,16 @@ function RowExtras({ lines, row, ctx }: { lines: { progress?: (row: Row) => numb
   );
 }
 
+function filterTabs(filter: NonNullable<ResourceSpec['filter']>, rows: Row[], tx: Ctx['tx']) {
+  const counted = (label: string, count: number) => (filter.counts ? `${label} (${count})` : label);
+  const choices = Object.entries(filter.options).map(([id, label]) => ({
+    id,
+    label: counted(tx(label), rows.filter((row) => filter.value(row) === id).length),
+  }));
+  const all = { id: 'ALL', label: counted(tx(filter.all ?? 'Tous'), rows.length) };
+  return filter.allLast ? [...choices, all] : [all, ...choices];
+}
+
 export function ResourceListScreen({ spec, startCreating, root }: { spec: ResourceSpec; startCreating?: boolean; root?: boolean }) {
   const ctx = useCtx();
   const { tx } = ctx;
@@ -135,7 +145,7 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
   const resource = useResource<unknown>(base && period ? `${base}?${spec.periodParam ?? 'periode'}=${period}` : base);
   const { open, page } = useFormPage(resource.reload, tx);
   const [search, setSearch] = useState('');
-  const [tab, setTab] = useState('ALL');
+  const [tab, setTab] = useState(spec.filter?.initial ?? 'ALL');
   const [group, setGroup] = useState('ALL');
   const [year, setYear] = useState('');
   const [stats, setStats] = useState<Summary[]>([]);
@@ -229,11 +239,7 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
         <TextInput accessibilityLabel={tx('Rechercher')} placeholder={tx('Rechercher')} value={search} onChangeText={setSearch} />
       ) : null}
       {spec.filter ? (
-        <PillTabs
-          options={[{ id: 'ALL', label: tx('Tous') }, ...Object.entries(spec.filter.options).map(([id, label]) => ({ id, label: tx(label) }))]}
-          value={tab}
-          onChange={setTab}
-        />
+        <PillTabs options={filterTabs(spec.filter, rows, tx)} value={tab} onChange={setTab} />
       ) : null}
       {groups.length > 1 ? (
         <View style={styles.gap}>

@@ -118,15 +118,16 @@ const skills: ResourceSpec = {
 const recruitment: ResourceSpec = {
   key: 'recruitment',
   title: 'Recrutement',
+  note: 'Pipeline de talents, offres ouvertes et entretiens.',
   permission: 'hrm:recruitment:read',
   list: () => `${API}/job-offers`,
   item: (id) => `${API}/job-offers/${enc(id)}`,
   stats: async (offers) => {
     const all = (await Promise.all(offers.map((o) => read(`${API}/job-offers/${enc(o.id)}/applications`)))).flat();
     return [
-      ['Offres publiées', offers.filter((o) => o.status === 'PUBLISHED').length],
+      ['Offres ouvertes', offers.filter((o) => o.status === 'PUBLISHED').length],
       ['Candidatures actives', all.filter((a) => a.status !== 'REJECTED' && a.status !== 'HIRED').length],
-      ['En entretien', all.filter((a) => a.status === 'INTERVIEWING').length],
+      ['Entretiens à venir', all.filter((a) => a.status === 'INTERVIEWING').length],
       ['Embauches', all.filter((a) => a.status === 'HIRED').length],
       ...Object.entries(APPLICATION_STATUS).map(([status, name]): [string, number, number] => {
         const value = all.filter((a) => a.status === status).length;
@@ -137,7 +138,7 @@ const recruitment: ResourceSpec = {
   rowTitle: (o) => text(o.poste),
   rowSubtitle: (o) => [o.departement, o.localisation].filter(Boolean).join(' · '),
   badge: (o) => label(OFFER_STATUS, o.status),
-  filter: { value: (o) => o.status, options: OFFER_STATUS },
+  filter: { value: (o) => o.status, options: { PUBLISHED: 'Ouvertes', DRAFT: 'Brouillons', CLOSED: 'Pourvues' }, all: 'Toutes' },
   detail: [
     ['Statut', (o) => label(OFFER_STATUS, o.status)],
     ['Département', (o) => o.departement],
@@ -324,6 +325,7 @@ const weights = (objectives: Row[]) => objectives.reduce((sum, o) => sum + Numbe
 const reviews: ResourceSpec = {
   key: 'reviews',
   title: 'Évaluations',
+  note: 'Campagnes périodiques, objectifs et plans de carrière.',
   permission: 'hrm:review:read',
   period: 'quarter',
   list: () => `${API}/reviews`,
@@ -331,17 +333,17 @@ const reviews: ResourceSpec = {
   rowTitle: (r, ctx) => ctx.nameOf(r.employeeId),
   rowSubtitle: (r) => [`Période ${r.periode}`, r.evaluateurDisplayName].filter(Boolean).join(' · '),
   badge: (r) => label(REVIEW_STATUS, r.status),
-  filter: { value: (r) => r.status, options: REVIEW_STATUS },
+  filter: { value: (r) => r.status, options: REVIEW_STATUS, counts: true, all: 'Toutes' },
   search: (r, ctx) => ctx.nameOf(r.employeeId),
-  summary: (rows) => {
+  kpis: (rows, ctx) => {
     const count = (status: string) => rows.filter((r) => r.status === status).length;
     const scored = rows.filter((r) => r.noteGlobale != null);
-    const done = count('FINALIZED');
+    const done = count('FINALIZED') + count('ACKNOWLEDGED');
     return [
-      ['À compléter', count('DRAFT') + count('SUBMITTED')],
-      ['Note moyenne (sur 5)', scored.length ? average(scored, 'noteGlobale') : '—'],
-      ['Avancement', `${rows.length ? Math.round((done / rows.length) * 100) : 0} %`, rows.length ? done / rows.length : 0],
-      ['Finalisées', done],
+      { label: ctx.tx('À compléter'), value: String(count('DRAFT') + count('SUBMITTED')), sub: ctx.tx('Brouillons + soumises') },
+      { label: ctx.tx('Score moyen'), value: scored.length ? String(average(scored, 'noteGlobale')) : '—', sub: ctx.tx('sur 5') },
+      { label: ctx.tx('Avancement'), value: `${rows.length ? Math.round((done / rows.length) * 100) : 0} %` },
+      { label: ctx.tx('Finalisées'), value: String(done), sub: `${rows.length} ${ctx.tx('au total')}` },
     ];
   },
   cards: [

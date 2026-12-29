@@ -68,7 +68,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const leaves: ResourceSpec = {
   key: 'leaves',
-  title: 'Congés',
+  title: 'Gestion des congés',
+  note: 'Demandes des employés à examiner, approuver ou refuser.',
   permission: ['hrm:leave:read', 'hrm:leave:approve'],
   list: () => `${API}/leaves`,
   item: (id) => `${API}/leaves/${enc(id)}`,
@@ -77,11 +78,11 @@ const leaves: ResourceSpec = {
   rowActions: true,
   search: matricule,
   files: (l) => file('justificatif', 'Justificatif', l.justificatifFileId),
-  summary: (rows) => [
-    ['Demandes en attente', count(rows, 'PENDING')],
-    ['Jours en attente', total(rows.filter((r) => r.status === 'PENDING'), 'nbJours')],
-    ['Approuvées', count(rows, 'APPROVED')],
-    ['Refusées', count(rows, 'REJECTED')],
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('À traiter'), value: String(count(rows, 'PENDING')), sub: ctx.tx('demandes en attente') },
+    { label: ctx.tx('Jours en attente'), value: String(total(rows.filter((r) => r.status === 'PENDING'), 'nbJours').toFixed(1)), sub: ctx.tx('cumul à arbitrer') },
+    { label: ctx.tx('Approuvées'), value: String(count(rows, 'APPROVED')), sub: ctx.tx('total') },
+    { label: ctx.tx('Refusées'), value: String(count(rows, 'REJECTED')), sub: ctx.tx('total') },
   ],
   csv: {
     name: 'conges',
@@ -96,7 +97,7 @@ const leaves: ResourceSpec = {
     ],
   },
   badge: (l) => label(LEAVE_STATUS, l.status),
-  filter: { value: (l) => l.status, options: LEAVE_STATUS },
+  filter: { value: (l) => l.status, options: LEAVE_STATUS, initial: 'PENDING', counts: true, all: 'Toutes', allLast: true },
   detail: [
     employee,
     ['Type', (l) => label(LEAVE_TYPES, l.type)],
@@ -124,7 +125,7 @@ const leaves: ResourceSpec = {
   },
   actions: [
     step('leaves', 'approve', 'Approuver', 'hrm:leave:approve', (l) => l.status === 'PENDING'),
-    step('leaves', 'reject', 'Refuser', 'hrm:leave:approve', (l) => l.status === 'PENDING', [
+    step('leaves', 'reject', 'Rejeter', 'hrm:leave:approve', (l) => l.status === 'PENDING', [
       req('commentaire', 'Motif du refus', { type: 'multiline' }),
     ]),
     {
@@ -140,7 +141,8 @@ const leaves: ResourceSpec = {
 
 const timesheets: ResourceSpec = {
   key: 'timesheets',
-  title: 'Temps & Présences',
+  title: 'Gestion du temps & présences',
+  note: 'Consolidez les heures de l\'organisation pour la paie.',
   permission: ['hrm:timesheet:read', 'hrm:timesheet:validate'],
   period: 'month',
   list: () => `${API}/timesheets`,
@@ -157,11 +159,11 @@ const timesheets: ResourceSpec = {
     }),
   rowActions: true,
   search: matricule,
-  summary: (rows) => [
-    ['À valider', count(rows, 'SUBMITTED')],
-    ['Validées', count(rows, 'VALIDATED')],
-    ['Rejetées', count(rows, 'REJECTED')],
-    ['Heures totales', ['heuresNormales', 'heuresSupplementaires', 'heuresNuit', 'heuresWeekend'].reduce((sum, key) => sum + total(rows, key), 0)],
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('À valider'), value: String(count(rows, 'SUBMITTED')), sub: ctx.tx('pointages soumis') },
+    { label: ctx.tx('Validés'), value: String(count(rows, 'VALIDATED')), sub: ctx.tx('pris en compte paie') },
+    { label: ctx.tx('Rejetés'), value: String(count(rows, 'REJECTED')), sub: ctx.tx('à corriger par l\'employé') },
+    { label: ctx.tx('Heures totales'), value: String(['heuresNormales', 'heuresSupplementaires', 'heuresNuit', 'heuresWeekend'].reduce((sum, key) => sum + total(rows, key), 0)), sub: ctx.tx('cumul de la période') },
   ],
   csv: {
     name: 'temps',
@@ -178,7 +180,7 @@ const timesheets: ResourceSpec = {
     ],
   },
   badge: (t) => label(TIMESHEET_STATUS, t.status),
-  filter: { value: (t) => t.status, options: TIMESHEET_STATUS },
+  filter: { value: (t) => t.status, options: TIMESHEET_STATUS, initial: 'SUBMITTED', counts: true, all: 'Tous', allLast: true },
   detail: [
     employee,
     ['Période', (t) => t.periode],
@@ -227,6 +229,7 @@ const isMine = (r: Row, ctx: Ctx) => !!ctx.me && ctx.me.id === r.employeeId;
 const missions: ResourceSpec = {
   key: 'mission-orders',
   title: 'Ordres de mission',
+  note: 'Déplacements professionnels, indemnités et validation de l\'employé.',
   permission: 'hrm:mission:read',
   list: () => `${API}/mission-orders`,
   item: (id) => `${API}/mission-orders/${enc(id)}`,
@@ -234,11 +237,11 @@ const missions: ResourceSpec = {
   rowSubtitle: (m) => [`${day(m.dateDebut)} → ${day(m.dateFin)}`, m.montantAvance ? money(m.montantAvance) : ''].filter(Boolean).join(' · '),
   rowActions: true,
   search: matricule,
-  summary: (rows) => [
-    ['En cours', count(rows, 'IN_PROGRESS')],
-    ['À valider (employé)', count(rows, 'PENDING_ACCEPTANCE')],
-    ['Approuvées', count(rows, 'APPROVED')],
-    ['Avances en cours', money(total(rows.filter((r) => r.status === 'IN_PROGRESS'), 'montantAvance'))],
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('En cours'), value: String(count(rows, 'IN_PROGRESS')), sub: ctx.tx('En cours') },
+    { label: ctx.tx('À valider'), value: String(count(rows, 'PENDING_ACCEPTANCE')), sub: ctx.tx('À valider (employé)') },
+    { label: ctx.tx('Approuvées'), value: String(count(rows, 'APPROVED')), sub: ctx.tx('Approuvée') },
+    { label: ctx.tx('Avances en cours'), value: String(money(total(rows.filter((r) => r.status === 'IN_PROGRESS' || r.status === 'APPROVED'), 'montantAvance'))), sub: ctx.tx('XAF décaissés (en cours)') },
   ],
   csv: {
     name: 'missions',
@@ -264,7 +267,7 @@ const missions: ResourceSpec = {
     },
   ],
   badge: (m) => label(MISSION_STATUS, m.status),
-  filter: { value: (m) => m.status, options: MISSION_STATUS },
+  filter: { value: (m) => m.status, options: MISSION_STATUS, counts: true, all: 'Toutes' },
   detail: [
     employee,
     ['Statut', (m) => label(MISSION_STATUS, m.status)],
@@ -299,7 +302,7 @@ const missions: ResourceSpec = {
     },
     step('mission-orders', 'start', 'Démarrer', manageMission, (m) => m.status === 'APPROVED'),
     step('mission-orders', 'complete', 'Clôturer', manageMission, (m) => m.status === 'IN_PROGRESS'),
-    step('mission-orders', 'cancel', 'Annuler l’ordre', manageMission, (m) => !['COMPLETED', 'CANCELLED', 'DECLINED'].includes(m.status)),
+    step('mission-orders', 'cancel', 'Annuler', manageMission, (m) => !['COMPLETED', 'CANCELLED', 'DECLINED'].includes(m.status)),
   ],
 };
 
@@ -378,19 +381,24 @@ const canAddLine = (r?: Row) => r?.status === 'DRAFT';
 const expenses: ResourceSpec = {
   key: 'expenses',
   title: 'Notes de frais',
+  note: 'Saisie, validation et remboursement des dépenses professionnelles.',
   permission: ['hrm:expense:read', 'hrm:expense:manage'],
   list: () => `${API}/expenses`,
   item: (id) => `${API}/expenses/${enc(id)}`,
   rowTitle: (e, ctx) => `${who(e, ctx)} · ${e.periode}`,
   rowSubtitle: (e) => [money(e.totalMontant), e.motif].filter(Boolean).join(' · '),
   badge: (e) => label(EXPENSE_STATUS, e.status),
-  filter: { value: (e) => e.status, options: EXPENSE_STATUS },
+  filter: {
+    value: (e) => e.status,
+    options: { SUBMITTED: 'À traiter', APPROVED: 'Approuvées', REIMBURSED: 'Payées', REJECTED: 'Refusées' },
+    all: 'Toutes',
+  },
   search: matricule,
-  summary: (rows) => [
-    ['À approuver', count(rows, 'SUBMITTED')],
-    ['Montant en attente', money(total(rows.filter((r) => r.status === 'SUBMITTED'), 'totalMontant'))],
-    ['Approuvées à rembourser', money(total(rows.filter((r) => r.status === 'APPROVED'), 'totalMontant'))],
-    ['Remboursées', money(total(rows.filter((r) => r.status === 'REIMBURSED'), 'totalMontant'))],
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('À approuver'), value: String(count(rows, 'SUBMITTED')), sub: ctx.tx('En attente') },
+    { label: ctx.tx('Approuvées'), value: String(count(rows, 'APPROVED')), sub: money(total(rows.filter((r) => r.status === 'APPROVED'), 'totalMontant')) },
+    { label: ctx.tx('Remboursées'), value: String(count(rows, 'REIMBURSED')), sub: ctx.tx('Remboursée') },
+    { label: ctx.tx('Refusées'), value: String(count(rows, 'REJECTED')), sub: ctx.tx('Refusée') },
   ],
   csv: {
     name: 'notes-de-frais',
@@ -426,7 +434,7 @@ const expenses: ResourceSpec = {
     { ...step('expenses', 'submit', 'Soumettre', 'hrm:expense:create', () => true), when: (e, ctx) => e.status === 'DRAFT' && isMine(e, ctx) },
     step('expenses', 'approve', 'Approuver', manageExpense, (e) => e.status === 'SUBMITTED'),
     step('expenses', 'reject', 'Refuser', manageExpense, (e) => e.status === 'SUBMITTED'),
-    step('expenses', 'reimburse', 'Marquer remboursée', manageExpense, (e) => e.status === 'APPROVED'),
+    step('expenses', 'reimburse', 'Rembourser', manageExpense, (e) => e.status === 'APPROVED'),
   ],
   related: [
     {

@@ -109,7 +109,8 @@ export type ResourceSpec = Lines & {
   /** When the payload is not an array. */
   rows?: (data: unknown, ctx: Ctx) => Row[];
   id?: (row: Row) => string;
-  filter?: { value: (row: Row) => string; options: Record<string, string> };
+  /** As on the web: `initial` is the tab opened first, `counts` shows a figure per choice, `all` names « everything ». */
+  filter?: { value: (row: Row) => string; options: Record<string, string>; initial?: string; counts?: boolean; all?: string; allLast?: boolean };
   summary?: (rows: Row[], ctx: Ctx) => Summary[];
   /** Dark card and KPI tiles shown at the top of the web page. */
   hero?: (rows: Row[], ctx: Ctx, data: unknown, year: string) => HeroSpec | null;
