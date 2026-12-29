@@ -59,7 +59,7 @@ describe('smoke tests', () => {
     await renderWithProviders(<LoginPreviewScreen />);
 
     expect(screen.getByText('Bienvenue chez vous')).toBeTruthy();
-    expect(screen.getByTestId('bff-url-input')).toBeTruthy();
+    expect(screen.queryByTestId('bff-url-input')).toBeNull();
     expect(screen.getByTestId('accept-invitation-btn')).toBeTruthy();
     for (const gone of ['demo-shortcuts-card', 'mock-data-switch', 'demo-employee-btn', 'demo-hr-admin-btn']) {
       expect(screen.queryByTestId(gone)).toBeNull();

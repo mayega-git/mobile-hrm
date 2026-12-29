@@ -9,7 +9,6 @@ import { useServer } from '@/shared/api/server';
 import { useActorHeaderActions } from '@/shared/hooks/use-actor-header-actions';
 import { styles } from '@/shared/resource/components';
 import type { RoleSlug } from '@/shared/lib/roles';
-import { ServerUrlCard } from '@/shared/ui/ServerUrlCard';
 import { BrandHeader, PrimaryButton, ScreenFrame } from '@/shared/ui/Primitives';
 import { colors } from '@/shared/ui/theme';
 
@@ -54,7 +53,6 @@ export function RoleScreen({
           reload ? <RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.primary} /> : undefined
         }>
         {children}
-        <ServerUrlCard />
         <PrimaryButton label="À propos et aide" variant="secondary" onPress={() => router.push('/help' as never)} />
         <PrimaryButton
           label="Se déconnecter"

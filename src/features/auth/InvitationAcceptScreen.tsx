@@ -57,7 +57,7 @@ export function InvitationAcceptScreen() {
       if (err instanceof HttpError) {
         setResult({ ok: false, errorCode: err.errorCode ?? 'ERROR', message: err.message });
       } else {
-        setResult({ ok: false, errorCode: 'NETWORK_ERROR', message: 'Impossible de joindre le BFF.' });
+        setResult({ ok: false, errorCode: 'NETWORK_ERROR', message: 'Le service est momentanément indisponible. Réessayez dans un instant.' });
       }
     } finally {
       setSubmitting(false);

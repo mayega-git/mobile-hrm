@@ -9,7 +9,6 @@ import { useActorHeaderActions } from '@/shared/hooks/use-actor-header-actions';
 import { hasPermission } from '@/shared/lib/permissions';
 import { day, useResource } from '@/shared/resource/api';
 import { Line, Status, styles as resourceStyles } from '@/shared/resource/components';
-import { ServerUrlCard } from '@/shared/ui/ServerUrlCard';
 import { BrandHeader, HeroDarkCard, PillTabs, PrimaryButton, ScreenFrame, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
 import { colors, radius, spacing } from '@/shared/ui/theme';
@@ -94,7 +93,6 @@ export function HrDirectorPilotageView({ slug = 'hr-director' }: { slug?: 'hr-ad
         <Status resource={resource} />
         {data ? <Blocks data={data} can={can} go={go} tab={tab} setTab={setTab} /> : null}
 
-        <ServerUrlCard />
         <PrimaryButton label="À propos et aide" variant="secondary" onPress={() => go('/help')} />
         <PrimaryButton
           label="Se déconnecter"

@@ -22,8 +22,6 @@ import { apiRequest } from '@/shared/api/client';
 import { useServer } from '@/shared/api/server';
 import { HttpError } from '@/shared/types/api';
 import type { MobileSession } from '@/shared/types/auth';
-import { Badge } from '@/shared/ui/Badge';
-import { ServerUrlCard } from '@/shared/ui/ServerUrlCard';
 import {
   InfoRow,
   PrimaryButton,
@@ -38,9 +36,9 @@ import { useSession } from './session-context';
 import { Icon } from '@/shared/ui/Icon';
 import { Text, TextInput } from '@/shared/ui/Text';
 
-export function describeLoginError(error: unknown, apiBaseUrl: string): string {
+export function describeLoginError(error: unknown): string {
   if (!(error instanceof HttpError)) {
-    return `Serveur injoignable (${apiBaseUrl}). Vérifiez que le téléphone et l’ordinateur sont sur le même réseau.`;
+    return 'Le service est momentanément indisponible. Réessayez dans un instant.';
   }
   if (error.errorCode === 'AUTH_YOWYOB_IDENTITY_REMINDER_SENT') {
     return 'Connectez-vous avec votre identifiant, pas avec votre adresse e-mail.';
@@ -118,7 +116,7 @@ export function LoginPreviewScreen() {
       const res = await loginWithPassword(email.trim(), password, apiBaseUrl);
       await processStep(res);
     } catch (err) {
-      setAuthError(describeLoginError(err, apiBaseUrl));
+      setAuthError(describeLoginError(err));
     } finally {
       setLoading(false);
     }
@@ -165,9 +163,9 @@ export function LoginPreviewScreen() {
         baseUrl: apiBaseUrl,
         body: { principal: forgotEmail.trim() },
       });
-      setForgotStatus('Demande de réinitialisation envoyée au serveur.');
+      setForgotStatus('Demande de réinitialisation envoyée.');
     } catch (err) {
-      setForgotStatus(err instanceof HttpError ? err.message : 'Serveur injoignable.');
+      setForgotStatus(err instanceof HttpError ? err.message : 'Le service est momentanément indisponible. Réessayez dans un instant.');
     }
   };
 
@@ -207,8 +205,6 @@ export function LoginPreviewScreen() {
           <Text style={styles.welcomeSub}>{t('auth.tagline')}</Text>
         </View>
 
-        <ServerUrlCard />
-
         {portal ? (
           <WhiteCard style={styles.formCard}>
             <PortalButtons baseUrl={apiBaseUrl} onSession={completeLiveLogin} />
@@ -217,7 +213,6 @@ export function LoginPreviewScreen() {
           <WhiteCard style={styles.formCard}>
             <View style={styles.cardTitleRow}>
               <Text style={styles.cardTitle}>{t('auth.cardTitle')}</Text>
-              <Badge label="Serveur réel" tone="success" />
             </View>
   
             {authError ? (
@@ -296,14 +291,6 @@ export function LoginPreviewScreen() {
               onPress={() => void handleSubmit()}
             />
   
-            <View style={styles.secureNoteRow}>
-              <View style={styles.ruleLine} />
-              <Icon name="lock-closed-outline" size={13} color={colors.textTertiary} />
-              <Text style={styles.secureNote}>
-                Connexion securisee via mobile-bff
-              </Text>
-              <View style={styles.ruleLine} />
-            </View>
           </WhiteCard>
         )}
 
@@ -541,21 +528,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     color: colors.primary,
-  },
-  secureNoteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  ruleLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: colors.border,
-  },
-  secureNote: {
-    fontSize: 12,
-    color: colors.textTertiary,
   },
   demoCard: {
     backgroundColor: colors.surfaceWarm,

@@ -15,7 +15,6 @@ import { getRoleDisplayLabel } from '@/shared/lib/roles';
 import { useAdminData, type ActionOutcome } from './data';
 import { confirm } from '@/shared/resource/components';
 import { Badge } from '@/shared/ui/Badge';
-import { ServerUrlCard } from '@/shared/ui/ServerUrlCard';
 import { Icon } from '@/shared/ui/Icon';
 import { BrandHeader, HeroDarkCard, InfoRow, PillTabs, PrimaryButton, ScreenFrame, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
@@ -388,7 +387,6 @@ export function SystemAdminMoreView() {
         variant="secondary"
         onPress={() => void i18n.changeLanguage(language === 'fr' ? 'en' : 'fr')}
       />
-      <ServerUrlCard />
       <PrimaryButton
         testID="sysadmin-sign-out"
         label={tx('Se déconnecter')}

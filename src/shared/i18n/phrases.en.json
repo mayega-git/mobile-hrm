@@ -14,15 +14,10 @@
  "Ce compte utilise": "This account uses",
  "Aucun de ses espaces de travail n&apos;est disponible ici.": "None of its workspaces is available here.",
  "Jeton d'invitation manquant.": "Missing invitation token.",
- "Impossible de joindre le BFF.": "Cannot reach the server.",
- "Serveur injoignable ({0}). Vérifiez que le téléphone et l’ordinateur sont sur le même réseau.": "Server unreachable ({0}). Check that the phone and the computer are on the same network.",
  "Connectez-vous avec votre identifiant, pas avec votre adresse e-mail.": "Sign in with your username, not your e-mail address.",
  "Saisissez votre identifiant et votre mot de passe.": "Enter your username and password.",
  "Erreur de selection organisation.": "Organisation selection error.",
  "Code MFA invalide.": "Invalid MFA code.",
- "Demande de réinitialisation envoyée au serveur.": "Reset request sent to the server.",
- "Serveur injoignable.": "Server unreachable.",
- "Serveur réel": "Live server",
  "Identifiant ou nom@entreprise.cm": "Username or name@company.cm",
  "Masquer": "Hide",
  "Afficher": "Show",
@@ -398,7 +393,6 @@
  "Journal d’audit": "Audit log",
  "Consulter les modules": "Browse the modules",
  "Langue : {code} (basculer)": "Language: {code} (switch)",
- "Erreur serveur ({0})": "Server error ({0})",
  "Avance / Pret": "Advance / Loan",
  "{0} ordre(s) de mission a accepter": "{0} mission order(s) to accept",
  "Serveur en direct": "Live server",
@@ -469,5 +463,8 @@
  "Menu": "Menu",
  "Employés": "Employees",
  "Cycles": "Cycles",
- "Variables": "Variables"
+ "Variables": "Variables",
+ "Le service est momentanément indisponible. Réessayez dans un instant.": "The service is temporarily unavailable. Please try again shortly.",
+ "Une erreur inattendue est survenue. Réessayez ou contactez le support.": "An unexpected error occurred. Try again or contact support.",
+ "Demande de réinitialisation envoyée.": "Reset request sent."
 }
