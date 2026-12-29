@@ -1,0 +1,673 @@
+import { i18n } from '@/shared/i18n';
+import { translate } from '@/shared/i18n/tx';
+import { day, money, post, text } from '@/shared/resource/api';
+import type { Ctx, Info, ResourceSpec, Row } from '@/shared/resource/types';
+
+import {
+  API,
+  CERTIFICATE_STATUS,
+  createIn,
+  daysUntil,
+  enc,
+  EXPENSE_CATEGORIES,
+  field,
+  label,
+  loanProgress,
+  loanSchedule,
+  SCHEDULE_CSV,
+  options,
+  req,
+  step,
+} from './shared';
+
+const tx = (source: string, values?: Record<string, string | number>) => translate(i18n.language, source, values);
+const count = (rows: Row[], status: string, key = 'status') => rows.filter((r) => r[key] === status).length;
+const total = (rows: Row[], key: string) => rows.reduce((sum, r) => sum + Number(r[key] ?? 0), 0);
+const matricule = (r: Row, ctx: Ctx) => String(ctx.employees.find((e) => e.id === r.employeeId)?.matricule ?? '');
+const file = (key: string, name: string, fileId: unknown) =>
+  fileId ? [{ key, label: name, name: key, fileId: String(fileId) }] : [];
+
+/** « Débute dans n jours », as in the web leave queue. */
+const startsIn = (l: Row) => {
+  if (l.status !== 'PENDING' && l.status !== 'APPROVED') return '';
+  const days = daysUntil(l.dateDebut);
+  return days < 0 ? tx('Déjà débuté') : days === 0 ? tx('Débute aujourd’hui') : tx('Débute dans {days} j', { days });
+};
+
+const who = (r: Row, ctx: Ctx) => String(r.employeeName ?? ctx.nameOf(r.employeeId));
+const employee: Info = ['Salarié', who];
+const employeeField = (ctx: Ctx) => req('employeeId', 'Salarié', { options: ctx.employeeOptions });
+
+const LEAVE_TYPES = { ANNUAL: 'Annuel', SICK: 'Maladie', MATERNITY: 'Maternité', PATERNITY: 'Paternité', UNPAID: 'Sans solde', SPECIAL: 'Spécial' };
+const LEAVE_STATUS = { PENDING: 'En attente', APPROVED: 'Approuvé', REJECTED: 'Refusé', CANCELLED: 'Annulé' };
+const TIMESHEET_STATUS = { DRAFT: 'Brouillon', SUBMITTED: 'Soumise', VALIDATED: 'Validée', REJECTED: 'Rejetée' };
+const MISSION_STATUS = {
+  DRAFT: 'Brouillon',
+  PENDING_ACCEPTANCE: 'À accepter',
+  APPROVED: 'Acceptée',
+  DECLINED: 'Déclinée',
+  IN_PROGRESS: 'En cours',
+  COMPLETED: 'Terminée',
+  CANCELLED: 'Annulée',
+};
+const LOAN_STATUS = { PENDING: 'En attente', APPROVED: 'Approuvé', IN_REPAYMENT: 'En remboursement', FULLY_REPAID: 'Remboursé', REJECTED: 'Refusé' };
+const EXPENSE_STATUS = { DRAFT: 'Brouillon', SUBMITTED: 'Soumise', APPROVED: 'Approuvée', REJECTED: 'Refusée', REIMBURSED: 'Remboursée' };
+const VISIT_TYPES = { EMBAUCHE: 'Embauche', PERIODIQUE: 'Périodique', REPRISE: 'Reprise', PRE_REPRISE: 'Pré-reprise', SPONTANEE: 'Spontanée' };
+const APTITUDE = {
+  APTE: 'Apte',
+  APTE_AVEC_RESTRICTIONS: 'Apte avec restrictions',
+  INAPTE_TEMPORAIRE: 'Inapte temporaire',
+  INAPTE_DEFINITIF: 'Inapte définitif',
+};
+const CONVOCATION_STATUS = { PENDING: 'En attente', HONORED: 'Honorée', CANCELLED: 'Annulée' };
+const DECLARATION_TYPES = { CNPS: 'CNPS', DIPE: 'DIPE', IRPP_CAC: 'IRPP et CAC' };
+const DECLARATION_STATUS = { DRAFT: 'Brouillon', GENERATED: 'Générée', SUBMITTED: 'Déposée', ACKNOWLEDGED: 'Accusée' };
+const RUN_STATUS = { DRAFT: 'Brouillon', CALCULATED: 'Calculé', VALIDATED: 'Validé', APPROVED: 'Approuvé', PAID: 'Payé', CLOSED: 'Clôturé' };
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const leaves: ResourceSpec = {
+  key: 'leaves',
+  title: 'Congés',
+  permission: ['hrm:leave:read', 'hrm:leave:approve'],
+  list: () => `${API}/leaves`,
+  item: (id) => `${API}/leaves/${enc(id)}`,
+  rowTitle: (l, ctx) => `${who(l, ctx)} · ${label(LEAVE_TYPES, l.type)}`,
+  rowSubtitle: (l) => [tx('{from} → {to} ({days} j)', { from: day(l.dateDebut), to: day(l.dateFin), days: Number(l.nbJours) }), startsIn(l)].filter(Boolean).join(' · '),
+  rowActions: true,
+  search: matricule,
+  files: (l) => file('justificatif', 'Justificatif', l.justificatifFileId),
+  summary: (rows) => [
+    ['Demandes en attente', count(rows, 'PENDING')],
+    ['Jours en attente', total(rows.filter((r) => r.status === 'PENDING'), 'nbJours')],
+    ['Approuvées', count(rows, 'APPROVED')],
+    ['Refusées', count(rows, 'REJECTED')],
+  ],
+  csv: {
+    name: 'conges',
+    columns: [
+      ['Matricule', matricule],
+      ['Salarié', who],
+      ['Type', (l) => label(LEAVE_TYPES, l.type)],
+      ['Du', (l) => day(l.dateDebut)],
+      ['Au', (l) => day(l.dateFin)],
+      ['Nombre de jours', (l) => l.nbJours],
+      ['Statut', (l) => label(LEAVE_STATUS, l.status)],
+    ],
+  },
+  badge: (l) => label(LEAVE_STATUS, l.status),
+  filter: { value: (l) => l.status, options: LEAVE_STATUS },
+  detail: [
+    employee,
+    ['Type', (l) => label(LEAVE_TYPES, l.type)],
+    ['Statut', (l) => label(LEAVE_STATUS, l.status)],
+    ['Du', (l) => day(l.dateDebut)],
+    ['Au', (l) => day(l.dateFin)],
+    ['Nombre de jours', (l) => l.nbJours],
+    ['Motif', (l) => l.motif],
+    ['Justificatif', (l) => (l.justificatifFileId ? 'Joint' : 'Aucun')],
+    ['Décidé par', (l) => l.valideurDisplayName],
+    ['Commentaire du valideur', (l) => l.commentaireValideur],
+  ],
+  create: {
+    label: 'Nouvelle demande de congé',
+    permission: 'hrm:leave:create',
+    fields: (ctx) => [
+      employeeField(ctx),
+      req('type', 'Type', { options: options(LEAVE_TYPES), initial: 'ANNUAL' }),
+      req('dateDebut', 'Du', { type: 'date' }),
+      req('dateFin', 'Au', { type: 'date' }),
+      field('motif', 'Motif', { type: 'multiline' }),
+      field('justificatifFileId', 'Justificatif', { type: 'file' }),
+    ],
+    submit: createIn('leaves'),
+  },
+  actions: [
+    step('leaves', 'approve', 'Approuver', 'hrm:leave:approve', (l) => l.status === 'PENDING'),
+    step('leaves', 'reject', 'Refuser', 'hrm:leave:approve', (l) => l.status === 'PENDING', [
+      req('commentaire', 'Motif du refus', { type: 'multiline' }),
+    ]),
+    {
+      key: 'cancel',
+      label: 'Annuler la demande',
+      permission: 'hrm:leave:create',
+      when: (l, ctx) =>
+        !ctx.can('hrm:leave:approve') && (l.status === 'PENDING' || (l.status === 'APPROVED' && String(l.dateDebut) > today())),
+      run: (l) => post(`${API}/leaves/${enc(l.id)}/cancel`),
+    },
+  ],
+};
+
+const timesheets: ResourceSpec = {
+  key: 'timesheets',
+  title: 'Temps & Présences',
+  permission: ['hrm:timesheet:read', 'hrm:timesheet:validate'],
+  period: 'month',
+  list: () => `${API}/timesheets`,
+  item: (id) => `${API}/timesheets/${enc(id)}`,
+  rowTitle: who,
+  rowSubtitle: (t) =>
+    tx('{period} · {normal} h normales, {overtime} h sup., {night} h nuit, {weekend} h week-end, {absent} j absence', {
+      period: String(t.periode),
+      normal: Number(t.heuresNormales ?? 0),
+      overtime: Number(t.heuresSupplementaires ?? 0),
+      night: Number(t.heuresNuit ?? 0),
+      weekend: Number(t.heuresWeekend ?? 0),
+      absent: Number(t.absencesNonJustifiees ?? 0),
+    }),
+  rowActions: true,
+  search: matricule,
+  summary: (rows) => [
+    ['À valider', count(rows, 'SUBMITTED')],
+    ['Validées', count(rows, 'VALIDATED')],
+    ['Rejetées', count(rows, 'REJECTED')],
+    ['Heures totales', ['heuresNormales', 'heuresSupplementaires', 'heuresNuit', 'heuresWeekend'].reduce((sum, key) => sum + total(rows, key), 0)],
+  ],
+  csv: {
+    name: 'temps',
+    columns: [
+      ['Matricule', matricule],
+      ['Salarié', who],
+      ['Période', (t) => t.periode],
+      ['Heures normales', (t) => t.heuresNormales],
+      ['Heures supplémentaires', (t) => t.heuresSupplementaires],
+      ['Heures de nuit', (t) => t.heuresNuit],
+      ['Heures de week-end', (t) => t.heuresWeekend],
+      ['Absences non justifiées', (t) => t.absencesNonJustifiees],
+      ['Statut', (t) => label(TIMESHEET_STATUS, t.status)],
+    ],
+  },
+  badge: (t) => label(TIMESHEET_STATUS, t.status),
+  filter: { value: (t) => t.status, options: TIMESHEET_STATUS },
+  detail: [
+    employee,
+    ['Période', (t) => t.periode],
+    ['Statut', (t) => label(TIMESHEET_STATUS, t.status)],
+    ['Heures normales', (t) => t.heuresNormales],
+    ['Heures supplémentaires', (t) => t.heuresSupplementaires],
+    ['Heures de nuit', (t) => t.heuresNuit],
+    ['Heures de week-end', (t) => t.heuresWeekend],
+    ['Absences non justifiées', (t) => t.absencesNonJustifiees],
+    ['Motif du rejet', (t) => t.rejectionComment],
+  ],
+  create: {
+    label: 'Nouvelle feuille de temps',
+    permission: 'hrm:timesheet:create',
+    fields: (ctx) => [
+      employeeField(ctx),
+      req('periode', 'Période (AAAA-MM)', { type: 'month', initial: today().slice(0, 7) }),
+      req('heuresNormales', 'Heures normales', { type: 'number' }),
+      req('heuresSupplementaires', 'Heures supplémentaires', { type: 'number', initial: '0' }),
+      req('heuresNuit', 'Heures de nuit', { type: 'number', initial: '0' }),
+      req('heuresWeekend', 'Heures de week-end', { type: 'number', initial: '0' }),
+      req('absencesNonJustifiees', 'Absences non justifiées', { type: 'number', initial: '0' }),
+    ],
+    submit: createIn('timesheets'),
+  },
+  actions: [
+    step('timesheets', 'submit', 'Soumettre', 'hrm:timesheet:create', (t) => t.status === 'DRAFT'),
+    step('timesheets', 'validate', 'Valider', 'hrm:timesheet:validate', (t) => t.status === 'SUBMITTED'),
+    step('timesheets', 'reject', 'Rejeter', 'hrm:timesheet:validate', (t) => t.status === 'SUBMITTED', [
+      req('comment', 'Motif du rejet', { type: 'multiline' }),
+    ]),
+  ],
+};
+
+const missionFields = (row?: Row) => [
+  req('destination', 'Destination', { initial: row?.destination }),
+  req('objet', 'Objet', { type: 'multiline', initial: row?.objet }),
+  req('dateDebut', 'Du', { type: 'date', initial: row?.dateDebut?.slice(0, 10) }),
+  req('dateFin', 'Au', { type: 'date', initial: row?.dateFin?.slice(0, 10) }),
+  field('montantAvance', 'Avance', { type: 'number' }),
+  field('centreCout', 'Centre de coût', { initial: row?.centreCout ?? undefined }),
+];
+const manageMission = 'hrm:mission:manage';
+const isMine = (r: Row, ctx: Ctx) => !!ctx.me && ctx.me.id === r.employeeId;
+
+const missions: ResourceSpec = {
+  key: 'mission-orders',
+  title: 'Ordres de mission',
+  permission: 'hrm:mission:read',
+  list: () => `${API}/mission-orders`,
+  item: (id) => `${API}/mission-orders/${enc(id)}`,
+  rowTitle: (m, ctx) => `${who(m, ctx)} · ${m.destination}`,
+  rowSubtitle: (m) => [`${day(m.dateDebut)} → ${day(m.dateFin)}`, m.montantAvance ? money(m.montantAvance) : ''].filter(Boolean).join(' · '),
+  rowActions: true,
+  search: matricule,
+  summary: (rows) => [
+    ['En cours', count(rows, 'IN_PROGRESS')],
+    ['À valider (employé)', count(rows, 'PENDING_ACCEPTANCE')],
+    ['Approuvées', count(rows, 'APPROVED')],
+    ['Avances en cours', money(total(rows.filter((r) => r.status === 'IN_PROGRESS'), 'montantAvance'))],
+  ],
+  csv: {
+    name: 'missions',
+    columns: [
+      ['Salarié', who],
+      ['Destination', (m) => m.destination],
+      ['Objet', (m) => m.objet],
+      ['Du', (m) => day(m.dateDebut)],
+      ['Au', (m) => day(m.dateFin)],
+      ['Avance', (m) => m.montantAvance],
+      ['Statut', (m) => label(MISSION_STATUS, m.status)],
+    ],
+  },
+  forms: [
+    {
+      label: 'Créer et émettre',
+      permission: 'hrm:mission:create',
+      fields: (ctx) => [employeeField(ctx), ...missionFields()],
+      submit: async (body) => {
+        const created = (await post(`${API}/mission-orders`, body)) as Row;
+        await post(`${API}/mission-orders/${enc(created.id)}/issue`);
+      },
+    },
+  ],
+  badge: (m) => label(MISSION_STATUS, m.status),
+  filter: { value: (m) => m.status, options: MISSION_STATUS },
+  detail: [
+    employee,
+    ['Statut', (m) => label(MISSION_STATUS, m.status)],
+    ['Destination', (m) => m.destination],
+    ['Objet', (m) => m.objet],
+    ['Du', (m) => day(m.dateDebut)],
+    ['Au', (m) => day(m.dateFin)],
+    ['Avance', (m) => money(m.montantAvance)],
+    ['Centre de coût', (m) => m.centreCout],
+    ['Motif de la décision', (m) => m.decisionReason],
+  ],
+  create: {
+    label: 'Nouvel ordre de mission',
+    permission: 'hrm:mission:create',
+    fields: (ctx) => [employeeField(ctx), ...missionFields()],
+    submit: createIn('mission-orders'),
+  },
+  actions: [
+    step('mission-orders', 'issue', 'Émettre', manageMission, (m) => m.status === 'DRAFT'),
+    { ...step('mission-orders', 'accept', 'Accepter', 'hrm:mission:accept', () => true), when: (m, ctx) => m.status === 'PENDING_ACCEPTANCE' && isMine(m, ctx) },
+    {
+      ...step('mission-orders', 'decline', 'Décliner', 'hrm:mission:accept', () => true, [req('reason', 'Motif', { type: 'multiline' })]),
+      when: (m, ctx) => m.status === 'PENDING_ACCEPTANCE' && isMine(m, ctx),
+    },
+    {
+      key: 'amend',
+      label: 'Proposer un nouvel ordre',
+      permission: manageMission,
+      when: (m) => m.status === 'DECLINED',
+      fields: (m) => missionFields(m),
+      run: (m, body) => post(`${API}/mission-orders/${enc(m.id)}/amend`, body),
+    },
+    step('mission-orders', 'start', 'Démarrer', manageMission, (m) => m.status === 'APPROVED'),
+    step('mission-orders', 'complete', 'Clôturer', manageMission, (m) => m.status === 'IN_PROGRESS'),
+    step('mission-orders', 'cancel', 'Annuler l’ordre', manageMission, (m) => !['COMPLETED', 'CANCELLED', 'DECLINED'].includes(m.status)),
+  ],
+};
+
+const active = (l: Row) => l.status === 'IN_REPAYMENT' || l.status === 'APPROVED';
+const sum = (rows: Row[], key: string) => money(rows.reduce((total, r) => total + Number(r[key] ?? 0), 0));
+
+const loans: ResourceSpec = {
+  key: 'loans',
+  title: 'Avances & Prêts',
+  permission: 'hrm:loan:read',
+  list: () => `${API}/loans`,
+  rowTitle: who,
+  rowSubtitle: (l) =>
+    tx('{amount} sur {count} échéances de {monthly} · reste {left}', {
+      amount: money(l.montant),
+      count: Number(l.nbEcheances),
+      monthly: money(l.mensualite),
+      left: money(l.soldeRestant),
+    }),
+  rowActions: true,
+  progress: loanProgress,
+  search: matricule,
+  csv: {
+    name: 'prets',
+    columns: [
+      ['Salarié', who],
+      ['Montant', (l) => l.montant],
+      ['Échéances', (l) => l.nbEcheances],
+      ['Mensualité', (l) => l.mensualite],
+      ['Solde restant', (l) => l.soldeRestant],
+      ['Statut', (l) => label(LOAN_STATUS, l.status)],
+    ],
+  },
+  related: [
+    {
+      key: 'schedule',
+      title: 'Tableau d’amortissement',
+      csv: SCHEDULE_CSV,
+      path: () => `${API}/loans`,
+      rows: (_data, _ctx, loan) => loanSchedule(loan, []),
+      rowTitle: (r) => `${r.n}. ${day(r.dueDate)}`,
+      rowSubtitle: (r) => tx('Mensualité {amount} · capital restant {left}', { amount: money(r.amount), left: money(r.remaining) }),
+      badge: (r) => String(r.state),
+    },
+  ],
+  badge: (l) => label(LOAN_STATUS, l.status),
+  filter: { value: (l) => l.status, options: LOAN_STATUS },
+  summary: (rows) => [
+    ['Encours', sum(rows.filter(active), 'soldeRestant')],
+    ['En attente', sum(rows.filter((l) => l.status === 'PENDING'), 'montant')],
+    ['Demandes à approuver', count(rows, 'PENDING')],
+    ['Prêts actifs', rows.filter(active).length],
+    ['Prélèvement mensuel sur paie', sum(rows.filter(active), 'mensualite')],
+  ],
+  detail: [
+    employee,
+    ['Statut', (l) => label(LOAN_STATUS, l.status)],
+    ['Montant', (l) => money(l.montant)],
+    ['Mensualité', (l) => money(l.mensualite)],
+    ['Échéances', (l) => l.nbEcheances],
+    ['Solde restant', (l) => money(l.soldeRestant)],
+    ['Début', (l) => day(l.dateDebut)],
+    ['Motif', (l) => l.motif],
+  ],
+  actions: [
+    step('loans', 'approve', 'Approuver', 'hrm:loan:approve', (l) => l.status === 'PENDING'),
+    step('loans', 'reject', 'Refuser', 'hrm:loan:approve', (l) => l.status === 'PENDING', [
+      req('motif', 'Motif du refus', { type: 'multiline' }),
+    ]),
+  ],
+};
+
+const manageExpense = 'hrm:expense:manage';
+const canAddLine = (r?: Row) => r?.status === 'DRAFT';
+
+const expenses: ResourceSpec = {
+  key: 'expenses',
+  title: 'Notes de frais',
+  permission: ['hrm:expense:read', 'hrm:expense:manage'],
+  list: () => `${API}/expenses`,
+  item: (id) => `${API}/expenses/${enc(id)}`,
+  rowTitle: (e, ctx) => `${who(e, ctx)} · ${e.periode}`,
+  rowSubtitle: (e) => [money(e.totalMontant), e.motif].filter(Boolean).join(' · '),
+  badge: (e) => label(EXPENSE_STATUS, e.status),
+  filter: { value: (e) => e.status, options: EXPENSE_STATUS },
+  search: matricule,
+  summary: (rows) => [
+    ['À approuver', count(rows, 'SUBMITTED')],
+    ['Montant en attente', money(total(rows.filter((r) => r.status === 'SUBMITTED'), 'totalMontant'))],
+    ['Approuvées à rembourser', money(total(rows.filter((r) => r.status === 'APPROVED'), 'totalMontant'))],
+    ['Remboursées', money(total(rows.filter((r) => r.status === 'REIMBURSED'), 'totalMontant'))],
+  ],
+  csv: {
+    name: 'notes-de-frais',
+    columns: [
+      ['Salarié', who],
+      ['Période', (e) => e.periode],
+      ['Motif', (e) => e.motif],
+      ['Total', (e) => e.totalMontant],
+      ['Statut', (e) => label(EXPENSE_STATUS, e.status)],
+    ],
+  },
+  detail: [
+    employee,
+    ['Période', (e) => e.periode],
+    ['Statut', (e) => label(EXPENSE_STATUS, e.status)],
+    ['Total', (e) => money(e.totalMontant)],
+    ['Motif', (e) => e.motif],
+  ],
+  create: {
+    label: 'Nouvelle note de frais',
+    permission: 'hrm:expense:create',
+    fields: (ctx) => [
+      employeeField(ctx),
+      req('periode', 'Période (AAAA-MM)', { type: 'month', initial: today().slice(0, 7) }),
+      field('motif', 'Motif', { type: 'multiline' }),
+      field('missionOrderId', 'Ordre de mission lié', {
+        source: { path: `${API}/mission-orders`, option: (m) => ({ value: String(m.id), label: `${m.destination} · ${day(m.dateDebut)}` }) },
+      }),
+    ],
+    submit: createIn('expenses'),
+  },
+  actions: [
+    { ...step('expenses', 'submit', 'Soumettre', 'hrm:expense:create', () => true), when: (e, ctx) => e.status === 'DRAFT' && isMine(e, ctx) },
+    step('expenses', 'approve', 'Approuver', manageExpense, (e) => e.status === 'SUBMITTED'),
+    step('expenses', 'reject', 'Refuser', manageExpense, (e) => e.status === 'SUBMITTED'),
+    step('expenses', 'reimburse', 'Marquer remboursée', manageExpense, (e) => e.status === 'APPROVED'),
+  ],
+  related: [
+    {
+      key: 'lines',
+      title: 'Lignes',
+      path: (e) => `${API}/expenses/${enc(e.id)}/lines`,
+      rowTitle: (l) => text(l.description),
+      rowSubtitle: (l) => [money(l.montant), label(EXPENSE_CATEGORIES, l.categorie)].join(' · '),
+      files: (l) => file('justificatif', 'Justificatif', l.justificatifFileId),
+      form: {
+        label: 'Ajouter une ligne',
+        permission: 'hrm:expense:create',
+        when: canAddLine,
+        fields: () => [
+          req('description', 'Description'),
+          req('montant', 'Montant', { type: 'number' }),
+          req('categorie', 'Catégorie', { options: options(EXPENSE_CATEGORIES), initial: 'TRANSPORT' }),
+          field('justificatifFileId', 'Justificatif', { type: 'file' }),
+        ],
+        submit: (body, _ctx, report) => post(`${API}/expenses/${enc(report!.id)}/lines`, body),
+      },
+    },
+  ],
+};
+
+/** Workers whose latest visit is anything but fit without restriction. */
+const restricted = (visits: Row[]) => {
+  const latest = new Map<unknown, Row>();
+  for (const v of [...visits].sort((a, b) => String(a.dateVisite).localeCompare(String(b.dateVisite)))) latest.set(v.employeeId, v);
+  return [...latest.values()].filter((v) => v.resultatAptitude && v.resultatAptitude !== 'APTE').length;
+};
+
+/** Same buckets as the web: expired, or expiring within 30 days. */
+const alert = (value: unknown) => {
+  if (!value) return '';
+  const days = Math.ceil((Date.parse(String(value)) - Date.now()) / 86_400_000);
+  return days < 0 ? 'Échue' : days <= 30 ? 'Échéance proche' : '';
+};
+
+const medical: ResourceSpec = {
+  key: 'medical',
+  title: 'Suivi médical',
+  permission: 'hrm:medical:read',
+  links: [
+    ['Certificats', 'medical-certificates', 'hrm:medical:read'],
+    ['Convocations', 'medical-convocations', 'hrm:medical:read'],
+  ],
+  list: () => `${API}/medical/visits`,
+  item: (id) => `${API}/medical/visits/${enc(id)}`,
+  rowTitle: (v, ctx) => who(v, ctx),
+  rowSubtitle: (v) => `${tx('{type} du {date}', { type: label(VISIT_TYPES, v.visitType), date: day(v.dateVisite) })} · ${label(APTITUDE, v.resultatAptitude)}`,
+  badge: (v) => alert(v.prochaineEcheance) || undefined,
+  filter: { value: (v) => v.resultatAptitude, options: APTITUDE },
+  summary: (rows) => [
+    ['Visites cette année', rows.filter((v) => String(v.dateVisite).startsWith(String(new Date().getFullYear()))).length],
+    ['Visites échues', rows.filter((v) => alert(v.prochaineEcheance) === 'Échue').length],
+    ['Échéances proches', rows.filter((v) => alert(v.prochaineEcheance) === 'Échéance proche').length],
+    ['Restrictions actives', restricted(rows)],
+  ],
+  files: (v) => [
+    { key: 'fitness', label: 'Fiche d’aptitude (PDF)', name: 'fiche-aptitude', path: `${API}/medical/visits/${enc(v.id)}/fitness-certificate` },
+    ...file('certificat', 'Certificat', v.certificatFileId),
+  ],
+  detail: [
+    employee,
+    ['Type de visite', (v) => label(VISIT_TYPES, v.visitType)],
+    ['Date', (v) => day(v.dateVisite)],
+    ['Médecin', (v) => v.medecin],
+    ['Motif', (v) => v.motif],
+    ['Aptitude', (v) => label(APTITUDE, v.resultatAptitude)],
+    ['Restrictions', (v) => v.restrictions],
+    ['Prochaine échéance', (v) => day(v.prochaineEcheance)],
+  ],
+  create: {
+    label: 'Nouvelle visite',
+    permission: 'hrm:medical:create',
+    fields: (ctx) => [
+      employeeField(ctx),
+      req('visitType', 'Type de visite', { options: options(VISIT_TYPES), initial: 'PERIODIQUE' }),
+      field('motif', 'Motif'),
+      req('dateVisite', 'Date', { type: 'date' }),
+      req('medecin', 'Médecin'),
+      req('resultatAptitude', 'Aptitude', { options: options(APTITUDE) }),
+      field('restrictions', 'Restrictions', { type: 'multiline' }),
+      req('prochaineEcheance', 'Prochaine échéance', { type: 'date' }),
+      field('certificatFileId', 'Certificat', { type: 'file' }),
+    ],
+    submit: createIn('medical/visits'),
+  },
+};
+
+const certificates: ResourceSpec = {
+  key: 'medical-certificates',
+  title: 'Certificats médicaux',
+  permission: 'hrm:medical:read',
+  list: () => `${API}/medical/certificates`,
+  item: (id) => `${API}/medical/certificates/${enc(id)}`,
+  rowTitle: (c, ctx) => `${who(c, ctx)} · ${c.typeCertificat}`,
+  rowSubtitle: (c) => `${day(c.dateEmission)} → ${day(c.dateExpiration)}`,
+  badge: (c) => alert(c.dateExpiration) || undefined,
+  summary: (rows) => [
+    ['Certificats échus', rows.filter((c) => alert(c.dateExpiration) === 'Échue').length],
+    ['Échéances proches', rows.filter((c) => alert(c.dateExpiration) === 'Échéance proche').length],
+  ],
+  files: (c) => file('certificat', 'Certificat', c.fichierId),
+  detail: [
+    employee,
+    ['Type', (c) => c.typeCertificat],
+    ['Émis le', (c) => day(c.dateEmission)],
+    ['Expire le', (c) => day(c.dateExpiration)],
+    ['Statut', (c) => label(CERTIFICATE_STATUS, c.statut)],
+    ['Fichier', (c) => tx(c.fichierId ? 'Joint' : 'Aucun')],
+  ],
+  create: {
+    label: 'Nouveau certificat',
+    permission: 'hrm:medical:create',
+    fields: (ctx) => [
+      employeeField(ctx),
+      req('typeCertificat', 'Type de certificat'),
+      req('dateEmission', 'Émis le', { type: 'date' }),
+      req('dateExpiration', 'Expire le', { type: 'date' }),
+      req('statut', 'Statut', { options: options(CERTIFICATE_STATUS), initial: 'VALIDE' }),
+      field('fichierId', 'Fichier', { type: 'file' }),
+    ],
+    submit: createIn('medical/certificates'),
+  },
+};
+
+const convocations: ResourceSpec = {
+  key: 'medical-convocations',
+  title: 'Convocations',
+  permission: 'hrm:medical:read',
+  list: () => `${API}/medical/convocations`,
+  rowTitle: who,
+  rowSubtitle: (c) => [label(VISIT_TYPES, c.visitType), String(c.dateConvocation ?? '').replace('T', ' ').slice(0, 16), c.motif].filter(Boolean).join(' · '),
+  badge: (c) => label(CONVOCATION_STATUS, c.statut),
+  filter: { value: (c) => c.statut, options: CONVOCATION_STATUS },
+  create: {
+    label: 'Nouvelle convocation',
+    permission: 'hrm:medical:create',
+    fields: (ctx) => [
+      employeeField(ctx),
+      req('visitType', 'Type de visite', { options: options(VISIT_TYPES), initial: 'PERIODIQUE' }),
+      req('dateConvocation', 'Date', { type: 'date' }),
+      field('motif', 'Motif'),
+    ],
+    submit: createIn('medical/convocations'),
+  },
+  actions: [
+    step('medical/convocations', 'honor', 'Marquer honorée', 'hrm:medical:create', (c) => c.statut === 'PENDING'),
+    step('medical/convocations', 'cancel', 'Annuler', 'hrm:medical:create', (c) => c.statut === 'PENDING'),
+  ],
+};
+
+const manageDeclaration = 'hrm:declaration:manage';
+
+const declarations: ResourceSpec = {
+  key: 'declarations',
+  title: 'Déclarations',
+  permission: 'hrm:declaration:read',
+  list: () => `${API}/declarations`,
+  item: (id) => `${API}/declarations/${enc(id)}`,
+  rowTitle: (d) => `${label(DECLARATION_TYPES, d.type)} · ${d.periode}`,
+  rowSubtitle: (d) => String(d.format),
+  badge: (d) => label(DECLARATION_STATUS, d.statut),
+  filter: { value: (d) => d.statut, options: DECLARATION_STATUS },
+  summary: (rows) => [
+    ['À générer', count(rows, 'DRAFT', 'statut')],
+    ['À soumettre', count(rows, 'GENERATED', 'statut')],
+    ['Déposées', count(rows, 'SUBMITTED', 'statut')],
+    ['Accusées', count(rows, 'ACKNOWLEDGED', 'statut')],
+  ],
+  files: (d) => file('declaration', 'Fichier de la déclaration', d.fichierId),
+  detail: [
+    ['Type', (d) => label(DECLARATION_TYPES, d.type)],
+    ['Période', (d) => d.periode],
+    ['Format', (d) => d.format],
+    ['Statut', (d) => label(DECLARATION_STATUS, d.statut)],
+    ['Fichier', (d) => (d.fichierId ? 'Joint' : 'Aucun')],
+    ['Générée le', (d) => day(d.generatedAt)],
+    ['Déposée le', (d) => day(d.submittedAt)],
+  ],
+  create: {
+    label: 'Nouvelle déclaration',
+    permission: 'hrm:declaration:create',
+    fields: () => [
+      req('type', 'Type', { options: options(DECLARATION_TYPES), initial: 'CNPS' }),
+      req('periode', 'Période (AAAA-MM)', { type: 'month', initial: today().slice(0, 7) }),
+      req('format', 'Format', { options: options({ PDF: 'PDF', CSV: 'CSV', XML: 'XML' }), initial: 'PDF' }),
+    ],
+    submit: createIn('declarations'),
+  },
+  actions: [
+    step('declarations', 'generate', 'Joindre le fichier généré', manageDeclaration, (d) => d.statut === 'DRAFT', [
+      req('fichierId', 'Fichier', { type: 'file' }),
+    ]),
+    step('declarations', 'submit', 'Marquer déposée', manageDeclaration, (d) => d.statut === 'GENERATED'),
+    step('declarations', 'acknowledge', 'Enregistrer l’accusé', manageDeclaration, (d) => d.statut === 'SUBMITTED'),
+  ],
+};
+
+/** Read-only synthesis shown to the director of Human Resources. */
+const payroll: ResourceSpec = {
+  key: 'payroll',
+  title: 'Paie',
+  permission: 'hrm:payroll:read',
+  note: 'Synthèse des cycles de paie, en lecture seule.',
+  list: () => `${API}/payroll/runs`,
+  rowTitle: (r) => `${r.periode} · ${text(r.runType)}`,
+  rowSubtitle: (r) => `${r.nbEmployes ?? 0} salariés · net ${money(r.totalNet)}`,
+  badge: (r) => label(RUN_STATUS, r.status),
+  detail: [
+    ['Statut', (r) => label(RUN_STATUS, r.status)],
+    ['Nombre de salariés', (r) => r.nbEmployes],
+    ['Total brut', (r) => money(r.totalGross)],
+    ['Total net', (r) => money(r.totalNet)],
+    ['Charges patronales', (r) => money(r.totalEmployerCharges)],
+    ['Devise', (r) => r.currency],
+  ],
+};
+
+/** The web sends the administrator of Human Resources to the payroll application. */
+const payrollApp: ResourceSpec = {
+  key: 'payroll-app',
+  title: 'Paie',
+  permission: 'hrm:payroll:read',
+  note: 'La paie se gère dans l’application Paie, avec le même compte.',
+  list: () => null,
+  rowTitle: () => '',
+};
+
+export const ACTIVITY: ResourceSpec[] = [
+  leaves,
+  timesheets,
+  missions,
+  loans,
+  expenses,
+  medical,
+  certificates,
+  convocations,
+  declarations,
+  payroll,
+  payrollApp,
+];

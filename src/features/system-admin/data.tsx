@@ -1,0 +1,211 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+
+import { useSession } from '@/features/auth';
+import { apiRequest } from '@/shared/api/client';
+import { useApiBaseUrl } from '@/shared/api/server';
+import { formatDateTime } from '@/shared/lib/format';
+import { hasPermission, HRM_PERMISSIONS } from '@/shared/lib/permissions';
+import type { MobileSession } from '@/shared/types/auth';
+
+/** What the system administrator screens read and change, straight from the server. */
+
+export type InvitationRequest = {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  requestedRoleCode: string | null;
+  cnpsNumber: string;
+  hireDate: string;
+  status: 'PENDING_ADMIN_VALIDATION' | 'INVITED' | 'REJECTED' | 'CANCELLED';
+};
+
+export type Membership = {
+  id: string;
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+  matricule: string | null;
+  status: 'PENDING' | 'ACTIVE' | 'REMOVED';
+};
+
+export type ManagementAccount = {
+  userId: string;
+  fullName: string;
+  email: string;
+  functionCode: string;
+  functionNames: string[];
+  status: string;
+  forcePasswordChange: boolean;
+  createdAt: string;
+};
+
+export type RoleCard = {
+  roleId: string;
+  code: string;
+  name: string;
+  description: string;
+  multiple: boolean;
+  permissions: string[];
+  holders: { userId: string; fullName: string; email: string }[];
+};
+
+export type AuditEntry = { id: string; action: string; actor: string; createdAt: string };
+
+export type ActionResult = { ok: true; message: string } | { ok: false; errorCode?: string; message: string };
+/** Every action answers once the server has accepted or refused it. */
+export type ActionOutcome = Promise<ActionResult>;
+
+type AdminData = {
+  employeeCount: number;
+  invitationRequests: InvitationRequest[];
+  memberships: Membership[];
+  managementAccounts: ManagementAccount[];
+  roleAssignments: RoleCard[];
+  auditLogs: AuditEntry[];
+};
+
+type AdminContext = AdminData & {
+  initiateEmployeeInvitation: (input: Record<string, unknown>) => Promise<ActionResult>;
+  approveAndInviteRequest: (requestId: string) => Promise<ActionResult>;
+  rejectInvitationRequest: (requestId: string, reason?: string) => Promise<ActionResult>;
+  resendMembershipInvitation: (membershipId: string) => Promise<ActionResult>;
+  cancelMembershipInvitation: (membershipId: string) => Promise<ActionResult>;
+  assignRoleToAccount: (roleId: string, userId: string) => Promise<ActionResult>;
+  revokeRole: (roleId: string, userId: string) => Promise<ActionResult>;
+  provisionDefaultRoles: () => Promise<ActionResult>;
+};
+
+const EMPTY: AdminData = {
+  employeeCount: 0,
+  invitationRequests: [],
+  memberships: [],
+  managementAccounts: [],
+  roleAssignments: [],
+  auditLogs: [],
+};
+
+type Row = Record<string, unknown>;
+
+async function load(session: MobileSession, baseUrl: string): Promise<AdminData> {
+  const perms = session.user.permissions;
+  const isAdmin = hasPermission(perms, HRM_PERMISSIONS.TENANT_ADMIN);
+  const canRoles = hasPermission(perms, [HRM_PERMISSIONS.ADMIN_ROLES_READ]);
+  const canAudit = hasPermission(perms, HRM_PERMISSIONS.ADMIN_AUDIT_READ);
+  if (!isAdmin && !canRoles && !canAudit) return EMPTY;
+
+  // One refused or failing source leaves its own block empty, not the whole screen.
+  const get = <T,>(allowed: boolean, path: string, fallback: T) =>
+    allowed ? apiRequest<T>(path, { method: 'GET', baseUrl }).catch(() => fallback) : Promise.resolve(fallback);
+
+  const [employees, invitations, accounts, roles, audit] = await Promise.all([
+    get<Row[]>(hasPermission(perms, HRM_PERMISSIONS.EMPLOYEE_READ), '/api/hrm/employees', []),
+    get<{ requests: InvitationRequest[]; memberships: Membership[] } | null>(isAdmin, '/api/admin/employees', null),
+    get<Row[]>(canRoles, '/api/admin/management-accounts', []),
+    get<{ functions: Row[] } | null>(canRoles, '/api/admin/role-assignments', null),
+    get<Row[]>(canAudit, '/api/admin/audit?limit=30', []),
+  ]);
+
+  return {
+    employeeCount: employees.length,
+    invitationRequests: invitations?.requests ?? [],
+    memberships: invitations?.memberships ?? [],
+    managementAccounts: accounts.map((a) => {
+      const functions = (a.functions as { code?: string; name?: string }[] | undefined) ?? [];
+      return {
+        userId: String(a.id),
+        fullName: String(a.username ?? a.email ?? ''),
+        email: String(a.email ?? ''),
+        functionCode: functions[0]?.code ?? 'EMPLOYEE',
+        functionNames: functions.map((f) => String(f.name ?? f.code ?? '')),
+        status: String(a.status ?? ''),
+        forcePasswordChange: Boolean(a.forcePasswordChange),
+        createdAt: a.createdAt ? String(a.createdAt).slice(0, 10) : '',
+      };
+    }),
+    roleAssignments: (roles?.functions ?? []).map((f) => ({
+      roleId: String(f.roleId),
+      code: String(f.code),
+      name: String(f.roleName ?? f.code),
+      description: String(f.code ?? ''),
+      multiple: Boolean(f.multiple),
+      permissions: ((f.permissions as unknown[]) ?? []).map(String),
+      holders: ((f.holders as Row[]) ?? []).map((h) => ({
+        userId: String(h.userId),
+        fullName: String(h.username ?? h.email ?? ''),
+        email: String(h.email ?? ''),
+      })),
+    })),
+    // The BFF already words each entry: what happened, and who did it.
+    auditLogs: audit.map((a, index) => ({
+      id: String(a.id ?? index),
+      action: String(a.summary ?? 'Action d’administration'),
+      actor: String(a.actorName ?? 'Système'),
+      createdAt: a.occurredAt ? formatDateTime(String(a.occurredAt)) : '',
+    })),
+  };
+}
+
+const Context = createContext<AdminContext | null>(null);
+
+export function AdminDataProvider({ children }: { children: React.ReactNode }) {
+  const apiBaseUrl = useApiBaseUrl();
+  const { session } = useSession();
+  const owner = session?.user.userId ?? '';
+  // Kept with its owner so that one account never sees what another one loaded.
+  const [loaded, setLoaded] = useState<{ owner: string; data: AdminData }>({ owner: '', data: EMPTY });
+  const data = loaded.owner === owner ? loaded.data : EMPTY;
+
+  const refresh = useCallback(async () => {
+    if (!session) return;
+    const next = await load(session, apiBaseUrl);
+    setLoaded({ owner: session.user.userId, data: next });
+  }, [apiBaseUrl, session]);
+
+  useEffect(() => {
+    void Promise.resolve().then(refresh);
+  }, [refresh]);
+
+  const value = useMemo<AdminContext>(() => {
+    // The success message is shown only once the server has accepted.
+    const send = async (path: string, method: 'POST' | 'DELETE', body: unknown, success: string): Promise<ActionResult> => {
+      let warnings: string[] = [];
+      try {
+        const data = await apiRequest<{ warnings?: string[] } | null>(path, { method, baseUrl: apiBaseUrl, ...(body === undefined ? {} : { body }) });
+        warnings = data?.warnings ?? [];
+      } catch (error) {
+        return {
+          ok: false,
+          errorCode: (error as { errorCode?: string }).errorCode ?? 'SERVER_ERROR',
+          message: error instanceof Error ? error.message : 'Erreur inconnue.',
+        };
+      }
+      await refresh();
+      return { ok: true, message: [success, ...warnings].join(' ') };
+    };
+    return {
+      ...data,
+      initiateEmployeeInvitation: (input) => send('/api/hrm/employees', 'POST', input, 'Demande d’invitation envoyée.'),
+      approveAndInviteRequest: (id) =>
+        send(`/api/admin/employees/requests/${id}/approve`, 'POST', {}, 'Invitation envoyée et fiche employé créée.'),
+      rejectInvitationRequest: (id, reason) =>
+        send(`/api/admin/employees/requests/${id}/reject`, 'POST', { reason }, 'Demande refusée.'),
+      resendMembershipInvitation: (id) =>
+        send(`/api/admin/employees/${id}/resend-invitation`, 'POST', undefined, 'Invitation renvoyée par e-mail.'),
+      cancelMembershipInvitation: (id) => send(`/api/admin/employees/${id}`, 'DELETE', undefined, 'Invitation annulée.'),
+      assignRoleToAccount: (roleId, userId) =>
+        send('/api/admin/role-assignments', 'POST', { roleId, userId }, 'Fonction attribuée.'),
+      revokeRole: (roleId, userId) =>
+        send('/api/admin/role-assignments', 'POST', { roleId, userId: null, revokeUserId: userId }, 'Fonction libérée.'),
+      provisionDefaultRoles: () => send('/api/admin/roles/defaults', 'POST', {}, 'Rôles par défaut provisionnés.'),
+    };
+  }, [apiBaseUrl, data, refresh]);
+
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}
+
+export function useAdminData(): AdminContext {
+  const value = useContext(Context);
+  if (!value) throw new Error('useAdminData must be used inside AdminDataProvider');
+  return value;
+}
