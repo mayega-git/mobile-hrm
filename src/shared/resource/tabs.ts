@@ -31,7 +31,7 @@ export const ROLE_TABS: Partial<Record<RoleSlug, RoleTab[]>> = {
     home('dashboard'),
     tab('report', '/medical/report', 'medicalReport', 'document-text-outline', 'Rapport'),
     tab('visits', '/medical', 'medical', 'medkit-outline', 'Médical'),
-    tab('convocations', '/medical/convocations', 'convocations', 'calendar-outline'),
+    tab('convocations', '/medical/convocations', 'convocations', 'calendar-outline', 'Convoc.'),
     MORE,
   ],
   'hr-admin': [

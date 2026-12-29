@@ -9,6 +9,10 @@ import { Icon } from '@/shared/ui/Icon';
 import { Text } from '@/shared/ui/Text';
 import { colors, TOUCH_TARGET_MIN } from '@/shared/ui/theme';
 
+/** Narrow enough for the four tools and the avatar to stay on one line; the touch area keeps its width. */
+const WIDTH = 36;
+const SLOP = { left: (TOUCH_TARGET_MIN - WIDTH) / 2, right: (TOUCH_TARGET_MIN - WIDTH) / 2 };
+
 export type Notifications = { total: number; buckets: { pendingAcceptance: number; declined: number; expensesToApprove: number } };
 
 /** The web top bar tools: employee search, language, help and pending-work bell. */
@@ -25,6 +29,7 @@ export function HeaderTools() {
           accessibilityRole="button"
           accessibilityLabel="Rechercher un employé"
           onPress={() => router.push('/r/employees' as never)}
+          hitSlop={SLOP}
           style={styles.button}>
           <Icon name="search-outline" color={colors.primary} />
         </Pressable>
@@ -34,6 +39,7 @@ export function HeaderTools() {
         accessibilityRole="button"
         accessibilityLabel={language === 'fr' ? 'English' : 'Français'}
         onPress={() => void i18n.changeLanguage(language === 'fr' ? 'en' : 'fr')}
+        hitSlop={SLOP}
         style={styles.button}>
         <Text style={styles.count}>{language.toUpperCase()}</Text>
       </Pressable>
@@ -42,6 +48,7 @@ export function HeaderTools() {
         accessibilityRole="button"
         accessibilityLabel="Aide"
         onPress={() => router.push('/help' as never)}
+        hitSlop={SLOP}
         style={styles.button}>
         <Icon name="information-circle-outline" color={colors.primary} />
       </Pressable>
@@ -50,6 +57,7 @@ export function HeaderTools() {
         accessibilityRole="button"
         accessibilityLabel={`Notifications : ${total}`}
         onPress={() => router.push('/notifications' as never)}
+        hitSlop={SLOP}
         style={styles.button}>
         <Icon name="notifications-outline" color={colors.primary} />
         {total > 0 ? <Text style={styles.count}>{total}</Text> : null}
@@ -60,6 +68,6 @@ export function HeaderTools() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  button: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
+  button: { minWidth: WIDTH, minHeight: TOUCH_TARGET_MIN, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
   count: { fontSize: 12, fontWeight: '700', color: colors.primary },
 });
