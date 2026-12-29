@@ -74,7 +74,7 @@ describe('smoke tests', () => {
     expect(screen.getByTestId('go-schedule')).toBeTruthy();
 
     await renderWithProviders(<DoctorCockpitView />, 'employee');
-    expect(await screen.findByText('Aucune visite à planifier.')).toBeTruthy();
+    expect(await screen.findByText('Aucune visite en retard ou à venir.')).toBeTruthy();
   });
 
   it('exposes permission checks through SessionProvider and useCan', async () => {

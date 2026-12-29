@@ -474,25 +474,39 @@ const alert = (value: unknown) => {
   return days < 0 ? 'Échue' : days <= 30 ? 'Échéance proche' : '';
 };
 
+const MEDICAL_TABS: [string, string][] = [['Visites médicales', 'medical'], ['Certificats médicaux', 'medical-certificates']];
+const MEDICAL_FILTERS = { OVERDUE: 'Échues', DUE_SOON: 'À venir', RESTRICTIONS: 'Restrictions' };
+const level = (value: unknown) => (alert(value) === 'Échue' ? 'OVERDUE' : alert(value) === 'Échéance proche' ? 'DUE_SOON' : 'OK');
+
 const medical: ResourceSpec = {
   key: 'medical',
   title: 'Suivi médical',
   permission: 'hrm:medical:read',
-  links: [
-    ['Certificats', 'medical-certificates', 'hrm:medical:read'],
-    ['Convocations', 'medical-convocations', 'hrm:medical:read'],
-  ],
+  note: 'Visites, certificats et alertes d\'échéances.',
+  tabs: MEDICAL_TABS,
+  links: [['Convocations', 'medical-convocations', 'hrm:medical:read']],
   list: () => `${API}/medical/visits`,
   item: (id) => `${API}/medical/visits/${enc(id)}`,
   rowTitle: (v, ctx) => who(v, ctx),
-  rowSubtitle: (v) => `${tx('{type} du {date}', { type: label(VISIT_TYPES, v.visitType), date: day(v.dateVisite) })} · ${label(APTITUDE, v.resultatAptitude)}`,
-  badge: (v) => alert(v.prochaineEcheance) || undefined,
-  filter: { value: (v) => v.resultatAptitude, options: APTITUDE },
-  summary: (rows) => [
-    ['Visites cette année', rows.filter((v) => String(v.dateVisite).startsWith(String(new Date().getFullYear()))).length],
-    ['Visites échues', rows.filter((v) => alert(v.prochaineEcheance) === 'Échue').length],
-    ['Échéances proches', rows.filter((v) => alert(v.prochaineEcheance) === 'Échéance proche').length],
-    ['Restrictions actives', restricted(rows)],
+  rowSubtitle: (v) =>
+    [
+      `${tx('{type} du {date}', { type: label(VISIT_TYPES, v.visitType), date: day(v.dateVisite) })} · ${label(APTITUDE, v.resultatAptitude)}`,
+      v.medecin,
+      v.prochaineEcheance ? `${tx('Prochaine échéance')} : ${day(v.prochaineEcheance)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  badge: (v) => alert(v.prochaineEcheance) || tx('À jour'),
+  filter: {
+    value: (v) => [level(v.prochaineEcheance), v.resultatAptitude === 'APTE' ? '' : 'RESTRICTIONS'],
+    options: MEDICAL_FILTERS,
+    all: 'Toutes',
+  },
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('Visites cette année'), value: String(rows.filter((v) => String(v.dateVisite).startsWith(String(new Date().getFullYear()))).length) },
+    { label: ctx.tx('Visites échues'), value: String(rows.filter((v) => level(v.prochaineEcheance) === 'OVERDUE').length) },
+    { label: ctx.tx('Échéances < 30 j'), value: String(rows.filter((v) => level(v.prochaineEcheance) === 'DUE_SOON').length) },
+    { label: ctx.tx('Restrictions actives'), value: String(restricted(rows)) },
   ],
   files: (v) => [
     { key: 'fitness', label: 'Fiche d’aptitude (PDF)', name: 'fiche-aptitude', path: `${API}/medical/visits/${enc(v.id)}/fitness-certificate` },
@@ -528,17 +542,16 @@ const medical: ResourceSpec = {
 
 const certificates: ResourceSpec = {
   key: 'medical-certificates',
-  title: 'Certificats médicaux',
+  title: 'Suivi médical',
+  note: 'Visites, certificats et alertes d\'échéances.',
+  tabs: MEDICAL_TABS,
   permission: 'hrm:medical:read',
   list: () => `${API}/medical/certificates`,
   item: (id) => `${API}/medical/certificates/${enc(id)}`,
   rowTitle: (c, ctx) => `${who(c, ctx)} · ${c.typeCertificat}`,
   rowSubtitle: (c) => `${day(c.dateEmission)} → ${day(c.dateExpiration)}`,
   badge: (c) => alert(c.dateExpiration) || undefined,
-  summary: (rows) => [
-    ['Certificats échus', rows.filter((c) => alert(c.dateExpiration) === 'Échue').length],
-    ['Échéances proches', rows.filter((c) => alert(c.dateExpiration) === 'Échéance proche').length],
-  ],
+  filter: { value: (c) => level(c.dateExpiration), options: { OVERDUE: 'Échues', DUE_SOON: 'À venir' }, all: 'Toutes' },
   files: (c) => file('certificat', 'Certificat', c.fichierId),
   detail: [
     employee,

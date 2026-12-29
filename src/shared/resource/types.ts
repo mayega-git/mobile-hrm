@@ -110,7 +110,9 @@ export type ResourceSpec = Lines & {
   rows?: (data: unknown, ctx: Ctx) => Row[];
   id?: (row: Row) => string;
   /** As on the web: `initial` is the tab opened first, `counts` shows a figure per choice, `all` names « everything ». */
-  filter?: { value: (row: Row) => string; options: Record<string, string>; initial?: string; counts?: boolean; all?: string; allLast?: boolean };
+  filter?: { value: (row: Row) => string | string[]; options: Record<string, string>; initial?: string; counts?: boolean; all?: string; allLast?: boolean };
+  /** Web tabs between sibling lists: [label, resource key]. */
+  tabs?: [string, string][];
   summary?: (rows: Row[], ctx: Ctx) => Summary[];
   /** Dark card and KPI tiles shown at the top of the web page. */
   hero?: (rows: Row[], ctx: Ctx, data: unknown, year: string) => HeroSpec | null;

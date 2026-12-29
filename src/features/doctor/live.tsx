@@ -4,11 +4,13 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 
 import { useCan } from '@/features/auth';
+import { useWebMessages } from '@/shared/i18n/useWebMessages';
+import type { IconName } from '@/shared/ui/Icon';
 import { day, useResource } from '@/shared/resource/api';
 import { Line, Status, styles } from '@/shared/resource/components';
 import { useCtx } from '@/shared/resource/context';
 import type { Row } from '@/shared/resource/types';
-import { HeroDarkCard, PillTabs, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
+import { HeroDarkCard, PillTabs, KpiGrid, PrimaryButton, WhiteCard } from '@/shared/ui/Primitives';
 import { Text } from '@/shared/ui/Text';
 
 import { APTITUDES, labelOf, VISIT_TYPES } from '../employee/labels';
@@ -50,6 +52,7 @@ function Figures({ items }: { items: [string, string | number][] }) {
 export function DoctorCockpitLive() {
   const router = useRouter();
   const ctx = useCtx();
+  const say = useWebMessages('medical');
   const canCreate = useCan('hrm:medical:create');
   const resource = useResource<Row[]>('/api/hrm/medical/visits');
   const visits = resource.data ?? [];
@@ -61,40 +64,43 @@ export function DoctorCockpitLive() {
     .filter((v) => v.resultatAptitude !== 'APTE')
     .sort((a, b) => String(b.dateVisite).localeCompare(String(a.dateVisite)));
   const open = (visit: Row) => router.push(`/r/medical/${encodeURIComponent(visit.id)}` as never);
+  const late = (v: Row) => alertLevel(v.prochaineEcheance) === 'OVERDUE';
+  const figure = (icon: IconName, key: string, value: number) => ({ icon, label: say(`dashboard.kpi.${key}`), value: String(value) });
 
   return (
-    <RoleScreen slug="doctor" testID="doctor-cockpit-screen" greeting reload={resource.reload}>
+    <RoleScreen slug="doctor" testID="doctor-cockpit-screen" title={say('dashboard.title')} subtitle={say('dashboard.subtitle')} reload={resource.reload}>
       <Status resource={resource} />
       {resource.data ? (
         <>
-          <Figures
+          {canCreate ? <PrimaryButton label={say('visits.addVisit')} onPress={() => router.push('/r/medical?new=1' as never)} /> : null}
+          <PrimaryButton testID="open-medical" variant="outline" label={say('dashboard.openMedical')} onPress={() => router.push('/r/medical' as never)} />
+          <KpiGrid
             items={[
-              ['Visites cette année', visits.filter((v) => yearOf(v.dateVisite) === new Date().getFullYear()).length],
-              ['En retard', latest.filter((v) => alertLevel(v.prochaineEcheance) === 'OVERDUE').length],
-              ['À échéance sous 30 jours', latest.filter((v) => alertLevel(v.prochaineEcheance) === 'DUE_SOON').length],
-              ['Restrictions ou inaptitudes', watched.length],
+              figure('medkit-outline', 'visitsThisYear', visits.filter((v) => yearOf(v.dateVisite) === new Date().getFullYear()).length),
+              figure('alert-circle-outline', 'overdue', latest.filter(late).length),
+              figure('calendar-outline', 'dueSoon', latest.filter((v) => alertLevel(v.prochaineEcheance) === 'DUE_SOON').length),
+              figure('document-text-outline', 'unfit', watched.length),
             ]}
           />
-          {canCreate ? <PrimaryButton label="Nouvelle visite" onPress={() => router.push('/r/medical?new=1' as never)} /> : null}
-          <Text style={styles.title}>Surveillance médicale</Text>
-          {due.length === 0 ? <Text style={styles.muted}>Aucune visite à planifier.</Text> : null}
-          {due.map((v) => (
+          <Text style={styles.title}>{`${say('dashboard.surveillance.title')} (${due.length})`}</Text>
+          {due.length === 0 ? <Text style={styles.muted}>{say('dashboard.surveillance.empty')}</Text> : null}
+          {due.slice(0, 8).map((v) => (
             <Line
               key={v.id}
               title={ctx.nameOf(v.employeeId)}
-              subtitle={`${labelOf(VISIT_TYPES, v.visitType)} · échéance ${day(v.prochaineEcheance)}`}
-              badge={alertLevel(v.prochaineEcheance) === 'OVERDUE' ? 'En retard' : 'Bientôt'}
+              subtitle={`${labelOf(VISIT_TYPES, v.visitType)} · ${day(v.prochaineEcheance)}`}
+              badge={say(late(v) ? 'filters.due' : 'filters.dueSoon')}
               onPress={() => open(v)}
             />
           ))}
-          <Text style={styles.title}>Travailleurs à suivre</Text>
-          {watched.length === 0 ? <Text style={styles.muted}>Aucun travailleur à suivre.</Text> : null}
-          {watched.map((v) => (
+          <Text style={styles.title}>{`${say('dashboard.watchlist.title')} (${watched.length})`}</Text>
+          {watched.length === 0 ? <Text style={styles.muted}>{say('dashboard.watchlist.empty')}</Text> : null}
+          {watched.slice(0, 8).map((v) => (
             <Line
               key={v.id}
               title={ctx.nameOf(v.employeeId)}
               subtitle={[day(v.dateVisite), v.restrictions].filter(Boolean).join(' · ')}
-              badge={labelOf(APTITUDES, v.resultatAptitude)}
+              badge={say(`aptitude.${String(v.resultatAptitude)}`)}
               onPress={() => open(v)}
             />
           ))}

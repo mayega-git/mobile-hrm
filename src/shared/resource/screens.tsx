@@ -126,11 +126,14 @@ function RowExtras({ lines, row, ctx }: { lines: { progress?: (row: Row) => numb
   );
 }
 
+/** A row may answer to several choices (late and restricted, say). */
+const matches = (value: string | string[], id: string) => (Array.isArray(value) ? value.includes(id) : value === id);
+
 function filterTabs(filter: NonNullable<ResourceSpec['filter']>, rows: Row[], tx: Ctx['tx']) {
   const counted = (label: string, count: number) => (filter.counts ? `${label} (${count})` : label);
   const choices = Object.entries(filter.options).map(([id, label]) => ({
     id,
-    label: counted(tx(label), rows.filter((row) => filter.value(row) === id).length),
+    label: counted(tx(label), rows.filter((row) => matches(filter.value(row), id)).length),
   }));
   const all = { id: 'ALL', label: counted(tx(filter.all ?? 'Tous'), rows.length) };
   return filter.allLast ? [...choices, all] : [all, ...choices];
@@ -177,7 +180,7 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
   const shown = rows.filter(
     (row) =>
       (!spec.years || !activeYear || spec.years(row) === activeYear) &&
-      (!spec.filter || tab === 'ALL' || spec.filter.value(row) === tab) &&
+      (!spec.filter || tab === 'ALL' || matches(spec.filter!.value(row), tab)) &&
       (!spec.groups || group === 'ALL' || spec.groups.value(row, ctx) === group) &&
       (!needle ||
         `${spec.rowTitle(row, ctx)} ${spec.rowSubtitle?.(row, ctx) ?? ''} ${spec.search?.(row, ctx) ?? ''}`.toLowerCase().includes(needle)),
@@ -238,6 +241,13 @@ export function ResourceListScreen({ spec, startCreating, root }: { spec: Resour
       {rows.length > 3 ? (
         <TextInput accessibilityLabel={tx('Rechercher')} placeholder={tx('Rechercher')} value={search} onChangeText={setSearch} />
       ) : null}
+      {spec.tabs ? (
+        <PillTabs
+          options={spec.tabs.map(([label, key]) => ({ id: key, label: tx(label) }))}
+          value={spec.key}
+          onChange={(key) => router.replace(`/r/${key}` as never)}
+        />
+      ) : null}
       {spec.filter ? (
         <PillTabs options={filterTabs(spec.filter, rows, tx)} value={tab} onChange={setTab} />
       ) : null}
@@ -283,7 +293,7 @@ function RelatedSection({ related, parent, ctx, open }: { related: Related; pare
   const rows: Row[] =
     resource.data === null ? [] : related.rows ? related.rows(resource.data, ctx, parent) : Array.isArray(resource.data) ? resource.data : [];
   const [stage, setStage] = useState('ALL');
-  const shown = related.filter && stage !== 'ALL' ? rows.filter((row) => related.filter!.value(row) === stage) : rows;
+  const shown = related.filter && stage !== 'ALL' ? rows.filter((row) => matches(related.filter!.value(row), stage)) : rows;
   return (
     <View style={styles.gap}>
       <Text style={styles.title}>{ctx.tx(related.title)}</Text>

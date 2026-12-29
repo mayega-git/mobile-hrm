@@ -20,7 +20,7 @@ import {
   step,
 } from './shared';
 
-const STATUS = { ACTIVE: 'Actif', ON_LEAVE: 'En congé', SUSPENDED: 'Suspendu', TERMINATED: 'Parti' };
+const STATUS = { ACTIVE: 'Actif', ON_LEAVE: 'En congé', SUSPENDED: 'Suspendu', TERMINATED: 'Résilié' };
 const LEAVE_TYPES = { ANNUAL: 'Annuel', SICK: 'Maladie', MATERNITY: 'Maternité', PATERNITY: 'Paternité', UNPAID: 'Sans solde', SPECIAL: 'Spécial' };
 const ROLES = { MANAGER: 'Manager', HR_ADMIN: 'Administrateur des Ressources Humaines', HR_DIRECTOR: 'Directeur des Ressources Humaines', PAYROLL_MANAGER: 'Responsable paie' };
 const RELATIONS = { SPOUSE: 'Conjoint', CHILD: 'Enfant', PARENT: 'Parent', OTHER: 'Autre' };
@@ -319,7 +319,11 @@ const employees: ResourceSpec = {
   rowTitle: (e) => text(e.actorDisplayName ?? e.matricule),
   rowSubtitle: (e) => [e.matricule, e.departmentCode, e.echelon, e.dateEmbauche ? day(e.dateEmbauche) : ''].filter(Boolean).join(' · '),
   badge: (e) => label(STATUS, e.status),
-  filter: { value: (e) => e.status, options: STATUS },
+  filter: {
+    value: (e) => e.status,
+    options: { ACTIVE: 'Actifs', ON_LEAVE: 'En congé', SUSPENDED: 'Suspendus', TERMINATED: 'Résiliés' },
+    counts: true,
+  },
   groups: { label: 'Département', value: (e) => String(e.departmentCode ?? '') },
   search: (e) => `${e.matricule ?? ''} ${e.actorEmail ?? ''}`,
   csv: {
