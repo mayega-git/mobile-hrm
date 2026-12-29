@@ -28,7 +28,7 @@ export function RoleTabs({ space }: { space: RoleSlug }) {
           key={tab.name}
           name={tab.name}
           options={{
-            title: tab.href ? t(`nav.${tab.label}`) : 'Plus',
+            title: tab.href ? (tab.short ?? t(`nav.${tab.label}`)) : 'Plus',
             tabBarIcon: tabIcon(tab.icon),
             ...(allowed(tab.href) ? {} : { href: null }),
           }}
