@@ -79,7 +79,7 @@ describe('menus of the three roles', () => {
 describe('employee leaves on real records', () => {
   it('shows balances and cancels the chosen request', async () => {
     (apiRequest as jest.Mock).mockImplementation(async (path: string) =>
-      path === '/api/hrm/leaves/mine'
+      path.startsWith('/api/hrm/leaves/mine')
         ? {
             employee: { id: 'e1' },
             balances: [{ type: 'ANNUAL', soldeRestant: 12, acquis: 18 }],
@@ -102,7 +102,10 @@ describe('employee leaves on real records', () => {
       </SafeAreaProvider>,
     );
 
-    expect(await screen.findByText('12 sur 18 jours')).toBeTruthy();
+    // As on the web: the balance of the year, then one card per leave type.
+    expect(await screen.findByText('12.0 j')).toBeTruthy();
+    // The history shows one year at a time, as on the web.
+    await fireEvent.press(screen.getByText('2027'));
     expect(screen.getByTestId('cancel-l1')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('create'));
     expect(screen.getByText('Type de congé *')).toBeTruthy();
