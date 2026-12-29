@@ -148,4 +148,6 @@ export type ResourceSpec = Lines & {
   actions?: Action[];
   create?: Form;
   edit?: Form;
+  /** Rows that can no longer be edited (the web hides the button too). */
+  editWhen?: (row: Row) => boolean;
 };
