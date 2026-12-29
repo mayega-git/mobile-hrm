@@ -39,6 +39,9 @@ const BALANCES: Record<string, { label: string; color: string }> = {
 const SCREENS: Record<string, string> = { '/leaves': '/(employee)/leaves', '/payslips': '/(employee)/payslips', '/medical': '/r/my-medical' };
 
 /** Day and month of an event; a period such as "2026-Q4" has no month, as on the web. */
+/** Amber of the web card (--grad-amber). */
+const NET_CARD = '#E8900C';
+
 export function splitDate(value: string, locale: string): { day: string; month: string } {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return { day: '01', month: '' };
@@ -86,7 +89,7 @@ export function EmployeeDashboardLive() {
           <View style={local.grid}>
             <Kpi color={colors.primary} icon="calendar-outline" label={say('kpi.leaveBalance')} value={model.annual ? model.annual.restant.toFixed(1) : '—'} unit={say('kpi.leaveUnit')} sub={model.annual ? say('kpi.leaveSub', { acquis: model.annual.acquis.toFixed(0) }) : '—'} />
             <Kpi color={colors.heroDark} icon="time-outline" label={say('kpi.monthHours')} value={model.monthlyHours.toFixed(0)} unit="h" sub={say('kpi.monthHoursSub', { periode: now.toLocaleDateString(locale, { month: 'long' }) })} />
-            <Kpi color={colors.warningText} icon="wallet-outline" label={say('kpi.netMonth')} value={model.latestNet === null ? '—' : (model.latestNet / 1_000_000).toFixed(2)} unit={model.latestNet === null ? '' : 'M XAF'} sub={say('kpi.netMonthSub')} />
+            <Kpi color={NET_CARD} icon="wallet-outline" label={say('kpi.netMonth')} value={model.latestNet === null ? '—' : (model.latestNet / 1_000_000).toFixed(2)} unit={model.latestNet === null ? '' : 'M XAF'} sub={say('kpi.netMonthSub')} />
             <Kpi color={colors.violetText} icon="school-outline" label={say('kpi.trainings')} value={String(model.activeEnrollments)} unit={say('kpi.trainingsUnit')} sub={say('kpi.trainingSub')} />
           </View>
 
