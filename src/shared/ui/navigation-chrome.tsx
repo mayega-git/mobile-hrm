@@ -23,7 +23,7 @@ export function useSharedTabScreenOptions() {
     tabBarStyle: {
       backgroundColor: colors.surface,
       borderTopColor: colors.border,
-      height: 58 + bottomInset,
+      height: 70 + bottomInset,
       paddingBottom: bottomInset,
       paddingTop: 6,
       ...(Platform.OS === 'web'
@@ -33,7 +33,7 @@ export function useSharedTabScreenOptions() {
     tabBarLabelStyle: { fontSize: 12, fontFamily: fonts.medium },
     // Tab titles are written in French; the shared Text shows them in the chosen language.
     tabBarLabel: ({ children, color }: { children: string; color: import('react-native').ColorValue }) => (
-      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '500', color }}>
+      <Text numberOfLines={2} style={{ fontSize: 11, lineHeight: 13, fontWeight: '500', textAlign: 'center', color }}>
         {children}
       </Text>
     ),

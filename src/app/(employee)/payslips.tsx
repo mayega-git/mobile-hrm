@@ -1,5 +1,5 @@
-import { EmployeeFinanceView } from '@/features/employee';
+import { ResourceTab } from '@/features/resource-tab';
 
 export default function EmployeePayslipsRoute() {
-  return <EmployeeFinanceView />;
+  return <ResourceTab resource="my-payslips" />;
 }

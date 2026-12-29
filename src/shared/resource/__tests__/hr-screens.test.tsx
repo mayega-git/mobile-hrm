@@ -52,8 +52,10 @@ function show(ui: React.ReactElement) {
 it('shows the web sections in the menu and opens a module', async () => {
   await show(<MenuScreen space="hr-admin" />);
   expect(screen.getByText('PILOTAGE')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('menu-/leaves'));
-  expect(mockPush).toHaveBeenCalledWith('/r/leaves');
+  // Already in the bottom bar, so not repeated under "Plus".
+  expect(screen.queryByTestId('menu-/leaves')).toBeNull();
+  await fireEvent.press(screen.getByTestId('menu-/contracts'));
+  expect(mockPush).toHaveBeenCalledWith('/r/contracts');
 });
 
 it('lists contracts and opens one', async () => {

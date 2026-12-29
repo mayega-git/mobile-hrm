@@ -2,6 +2,7 @@ import { DOCTOR_ROUTES } from '@/features/doctor/routes';
 import { EMPLOYEE_RESOURCES, EMPLOYEE_ROUTES } from '@/features/employee/resources';
 import { HR_RESOURCES, HR_ROUTES } from '@/features/hr';
 import { MANAGER_ROUTES } from '@/features/manager/routes';
+import { ROLE_TABS } from '@/shared/resource/tabs';
 import type { RoleSlug } from '@/shared/lib/roles';
 import type { ResourceSpec } from '@/shared/resource/types';
 
@@ -16,4 +17,8 @@ const ROUTES: Partial<Record<RoleSlug, Record<string, string>>> = {
 };
 
 export const findResource = (key: string) => RESOURCES.find((r) => r.key === key);
-export const routeFor = (slug: RoleSlug, href: string) => ROUTES[slug]?.[href] ?? `/r${href}`;
+export const routeFor = (slug: RoleSlug, href: string) => {
+  const tab = ROLE_TABS[slug]?.find((entry) => entry.href === href);
+  if (tab) return tab.name === 'index' ? `/(${slug})` : `/(${slug})/${tab.name}`;
+  return ROUTES[slug]?.[href] ?? `/r${href}`;
+};

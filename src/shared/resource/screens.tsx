@@ -126,7 +126,7 @@ function RowExtras({ lines, row, ctx }: { lines: { progress?: (row: Row) => numb
   );
 }
 
-export function ResourceListScreen({ spec, startCreating }: { spec: ResourceSpec; startCreating?: boolean }) {
+export function ResourceListScreen({ spec, startCreating, root }: { spec: ResourceSpec; startCreating?: boolean; root?: boolean }) {
   const ctx = useCtx();
   const { tx } = ctx;
   const allowed = ctx.can(spec.permission);
@@ -183,7 +183,7 @@ export function ResourceListScreen({ spec, startCreating }: { spec: ResourceSpec
 
   if (page) return page;
   return (
-    <Screen title={tx(spec.title)} testID={`resource-${spec.key}`}>
+    <Screen title={tx(spec.title)} testID={`resource-${spec.key}`} root={root}>
       {!allowed ? <Text style={styles.muted}>{tx('Ce module n’est pas accessible à ce compte.')}</Text> : null}
       {spec.note ? <Text style={styles.muted}>{tx(spec.note)}</Text> : null}
       {(spec.links ?? [])

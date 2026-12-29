@@ -100,7 +100,6 @@ export function DoctorCockpitLive() {
           ))}
         </>
       ) : null}
-      <PrimaryButton label="Tous mes modules" variant="outline" onPress={() => router.push('/modules' as never)} />
     </RoleScreen>
   );
 }

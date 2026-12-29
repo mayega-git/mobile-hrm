@@ -206,7 +206,6 @@ export function EmployeeDashboardLive() {
           {section('Demandes récentes', recentRequests(data), 'Aucune demande.')}
         </>
       ) : null}
-      <PrimaryButton label="Tous mes modules" onPress={() => router.push('/modules' as never)} />
     </RoleScreen>
   );
 }

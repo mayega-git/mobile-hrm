@@ -70,7 +70,6 @@ export function ManagerDashboardLive() {
           onPress={() => router.push(`/r/employees/${encodeURIComponent(person.id)}` as never)}
         />
       ))}
-      <PrimaryButton label="Tous mes modules" onPress={() => router.push('/modules' as never)} />
     </RoleScreen>
   );
 }
@@ -203,34 +202,6 @@ export function ManagerAlertsLive() {
           ))}
         </>
       ) : null}
-    </RoleScreen>
-  );
-}
-
-const OPERATIONS: [string, string, string][] = [
-  ['leaves', 'Congés', 'hrm:leave:read'],
-  ['timesheets', 'Temps', 'hrm:timesheet:read'],
-  ['expenses', 'Notes de frais', 'hrm:expense:read'],
-  ['mission-orders', 'Ordres de mission', 'hrm:mission:read'],
-  ['reviews', 'Évaluations', 'hrm:review:read'],
-  ['recruitment', 'Recrutement', 'hrm:recruitment:read'],
-];
-
-function OperationLink({ module, label, permission }: { module: string; label: string; permission: string }) {
-  const router = useRouter();
-  if (!useCan(permission)) return null;
-  return <Line testID={`hub-${module}`} title={label} onPress={() => router.push(`/r/${module}` as never)} />;
-}
-
-export function ManagerOperationsLive() {
-  return (
-    <RoleScreen slug="manager" testID="manager-operations-screen" title="Validations">
-      <WhiteCard>
-        <Text style={styles.muted}>Demandes et suivis de votre équipe.</Text>
-      </WhiteCard>
-      {OPERATIONS.map(([module, label, permission]) => (
-        <OperationLink key={module} module={module} label={label} permission={permission} />
-      ))}
     </RoleScreen>
   );
 }

@@ -13,10 +13,10 @@ export default function SystemAdminTabsLayout() {
 
   return (
     <Tabs screenOptions={tabScreenOptions}>
-      <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: tabIcon('shield-outline') }} />
-      <Tabs.Screen name="users" options={{ title: 'Utilisateurs', tabBarIcon: tabIcon('people-outline') }} />
-      <Tabs.Screen name="accounts" options={{ title: 'Invitations', tabBarIcon: tabIcon('mail-outline') }} />
-      <Tabs.Screen name="roles" options={{ title: 'Rôles', tabBarIcon: tabIcon('key-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'Tableau de bord', tabBarIcon: tabIcon('shield-outline') }} />
+      <Tabs.Screen name="users" options={{ title: 'Comptes de gestion', tabBarIcon: tabIcon('people-outline') }} />
+      <Tabs.Screen name="accounts" options={{ title: 'Accès employés', tabBarIcon: tabIcon('mail-outline') }} />
+      <Tabs.Screen name="roles" options={{ title: 'Rôles & accès', tabBarIcon: tabIcon('key-outline') }} />
       <Tabs.Screen name="more" options={{ title: 'Plus', tabBarIcon: tabIcon('settings-outline') }} />
     </Tabs>
   );

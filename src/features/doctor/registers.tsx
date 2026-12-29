@@ -5,7 +5,7 @@ import { ResourceListScreen } from '@/shared/resource/screens';
 
 /** The visit and summons tabs are the shared medical registers, not a second implementation. */
 function Register({ resource }: { resource: string }) {
-  return <ResourceListScreen spec={findResource(resource)!} />;
+  return <ResourceListScreen spec={findResource(resource)!} root />;
 }
 
 export const DoctorVisitsLive = () => <Register resource="medical" />;

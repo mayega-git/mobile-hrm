@@ -12,6 +12,7 @@ import { Text } from '@/shared/ui/Text';
 
 import { Line, Screen, styles } from './components';
 import { MENUS } from './menu';
+import { ROLE_TABS } from './tabs';
 
 /** The web sidebar of one space. Without `space`, the first one of the account that has a menu. */
 export function MenuScreen({ space }: { space?: RoleSlug }) {
@@ -25,11 +26,13 @@ function Menu({ space, tab }: { space: RoleSlug; tab: boolean }) {
   const { t } = useTranslation('shell');
   const { session } = useSession();
   const permissions = session?.user.permissions;
+  // Under "Plus", the entries already in the bottom bar are not repeated.
+  const inBar = new Set(tab ? ROLE_TABS[space]?.map((entry) => entry.href) : []);
 
   return (
-    <Screen title="Menu" testID="menu-screen" root={tab}>
+    <Screen title={tab ? 'Plus' : 'Menu'} testID="menu-screen" root={tab}>
       {MENUS[space]!.map(({ section, items }) => {
-        const visible = items.filter((i) => !i.permission || hasPermission(permissions, i.permission));
+        const visible = items.filter((i) => !inBar.has(i.href) && (!i.permission || hasPermission(permissions, i.permission)));
         return visible.length === 0 ? null : (
           <View key={section} style={styles.gap}>
             <Text style={styles.muted}>{t(`sections.${section}`)}</Text>

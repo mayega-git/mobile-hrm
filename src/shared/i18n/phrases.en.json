@@ -466,5 +466,8 @@
  "Variables": "Variables",
  "Le service est momentanément indisponible. Réessayez dans un instant.": "The service is temporarily unavailable. Please try again shortly.",
  "Une erreur inattendue est survenue. Réessayez ou contactez le support.": "An unexpected error occurred. Try again or contact support.",
- "Demande de réinitialisation envoyée.": "Reset request sent."
+ "Demande de réinitialisation envoyée.": "Reset request sent.",
+ "Comptes de gestion": "Management accounts",
+ "Accès employés": "Employee access",
+ "Rôles & accès": "Roles & access"
 }
