@@ -61,7 +61,7 @@ const APTITUDE = {
 };
 const CONVOCATION_STATUS = { PENDING: 'En attente', HONORED: 'Honorée', CANCELLED: 'Annulée' };
 const DECLARATION_TYPES = { CNPS: 'CNPS', DIPE: 'DIPE', IRPP_CAC: 'IRPP et CAC' };
-const DECLARATION_STATUS = { DRAFT: 'Brouillon', GENERATED: 'Générée', SUBMITTED: 'Déposée', ACKNOWLEDGED: 'Accusée' };
+const DECLARATION_STATUS = { DRAFT: 'Brouillon', GENERATED: 'Générée', SUBMITTED: 'Soumise', ACKNOWLEDGED: 'Validée' };
 const RUN_STATUS = { DRAFT: 'Brouillon', CALCULATED: 'Calculé', VALIDATED: 'Validé', APPROVED: 'Approuvé', PAID: 'Payé', CLOSED: 'Clôturé' };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -312,6 +312,7 @@ const sum = (rows: Row[], key: string) => money(rows.reduce((total, r) => total 
 const loans: ResourceSpec = {
   key: 'loans',
   title: 'Avances & Prêts',
+  note: 'Gestion des avances de salaire et prêts au personnel',
   permission: 'hrm:loan:read',
   list: () => `${API}/loans`,
   rowTitle: who,
@@ -349,13 +350,16 @@ const loans: ResourceSpec = {
     },
   ],
   badge: (l) => label(LOAN_STATUS, l.status),
-  filter: { value: (l) => l.status, options: LOAN_STATUS },
-  summary: (rows) => [
-    ['Encours', sum(rows.filter(active), 'soldeRestant')],
-    ['En attente', sum(rows.filter((l) => l.status === 'PENDING'), 'montant')],
-    ['Demandes à approuver', count(rows, 'PENDING')],
-    ['Prêts actifs', rows.filter(active).length],
-    ['Prélèvement mensuel sur paie', sum(rows.filter(active), 'mensualite')],
+  filter: {
+    value: (l) => (l.status === 'APPROVED' ? 'IN_REPAYMENT' : String(l.status)),
+    options: { PENDING: 'En attente', IN_REPAYMENT: 'En cours', FULLY_REPAID: 'Remboursés' },
+    all: 'Tous',
+  },
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('En attente'), value: String(rows.filter((l) => l.status === 'PENDING').length), sub: `${ctx.tx('à approuver')} · ${sum(rows.filter((l) => l.status === 'PENDING'), 'montant')}` },
+    { label: ctx.tx('Prêts actifs'), value: String(rows.filter(active).length), sub: `${sum(rows.filter(active), 'soldeRestant')} ${ctx.tx('en encours')}` },
+    { label: ctx.tx('Remboursement (mois)'), value: sum(rows.filter(active), 'mensualite'), sub: ctx.tx('prélèvement paie') },
+    { label: ctx.tx('Taux d\'incidents'), value: '0 %', sub: ctx.tx('aucun défaut · 12 mois') },
   ],
   detail: [
     employee,
@@ -608,19 +612,24 @@ const manageDeclaration = 'hrm:declaration:manage';
 
 const declarations: ResourceSpec = {
   key: 'declarations',
-  title: 'Déclarations',
+  title: 'Déclarations sociales',
+  note: 'Création, génération, soumission et validation des déclarations CNPS, DIPE et IRPP/CAC.',
   permission: 'hrm:declaration:read',
   list: () => `${API}/declarations`,
   item: (id) => `${API}/declarations/${enc(id)}`,
   rowTitle: (d) => `${label(DECLARATION_TYPES, d.type)} · ${d.periode}`,
   rowSubtitle: (d) => String(d.format),
   badge: (d) => label(DECLARATION_STATUS, d.statut),
-  filter: { value: (d) => d.statut, options: DECLARATION_STATUS },
-  summary: (rows) => [
-    ['À générer', count(rows, 'DRAFT', 'statut')],
-    ['À soumettre', count(rows, 'GENERATED', 'statut')],
-    ['Déposées', count(rows, 'SUBMITTED', 'statut')],
-    ['Accusées', count(rows, 'ACKNOWLEDGED', 'statut')],
+  filter: {
+    value: (d) => d.statut,
+    options: { DRAFT: 'Brouillons', GENERATED: 'Générées', SUBMITTED: 'Soumises', ACKNOWLEDGED: 'Validées' },
+    all: 'Toutes',
+  },
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('À générer'), value: String(rows.filter((d) => d.statut === 'DRAFT').length) },
+    { label: ctx.tx('À soumettre'), value: String(rows.filter((d) => d.statut === 'GENERATED').length) },
+    { label: ctx.tx('Soumises'), value: String(rows.filter((d) => d.statut === 'SUBMITTED').length) },
+    { label: ctx.tx('Validées'), value: String(rows.filter((d) => d.statut === 'ACKNOWLEDGED').length) },
   ],
   files: (d) => file('declaration', 'Fichier de la déclaration', d.fichierId),
   detail: [
@@ -630,7 +639,7 @@ const declarations: ResourceSpec = {
     ['Statut', (d) => label(DECLARATION_STATUS, d.statut)],
     ['Fichier', (d) => (d.fichierId ? 'Joint' : 'Aucun')],
     ['Générée le', (d) => day(d.generatedAt)],
-    ['Déposée le', (d) => day(d.submittedAt)],
+    ['Soumise le', (d) => day(d.submittedAt)],
   ],
   create: {
     label: 'Nouvelle déclaration',

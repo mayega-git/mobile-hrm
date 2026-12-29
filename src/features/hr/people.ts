@@ -86,6 +86,7 @@ const contractLines: Pick<Related, 'rowSubtitle' | 'badge'> = {
 const contracts: ResourceSpec = {
   key: 'contracts',
   title: 'Contrats',
+  note: 'Suivi des contrats, avenants et fins de période d\'essai',
   permission: 'hrm:contract:read',
   list: () => `${API}/contracts`,
   id: (c) => `${c.employeeId}~${c.id}`,
@@ -96,19 +97,23 @@ const contracts: ResourceSpec = {
   rowTitle: (c, ctx) => `${c.employeeName ?? ctx.nameOf(c.employeeId)} · ${label(CONTRACT_TYPES, c.type)}`,
   ...contractLines,
   progress: (c) => fixedTerm(c)?.ratio,
-  summary: (rows) => {
-    const count = (keep: (c: Row) => boolean) => rows.filter(keep).length;
-    const share = (value: number): [number] => [rows.length ? value / rows.length : 0];
-    return [
-      ['Contrats actifs', count((c) => c.status === 'ACTIVE'), ...share(count((c) => c.status === 'ACTIVE'))],
-      ['En période d’essai', count(inTrial)],
-      ['Fins de CDD / Stage (90 j)', count((c) => expiringSoon(c))],
-      ...Object.keys(CONTRACT_TYPES).map((type): [string, number, number] => {
-        const value = count((c) => c.type === type);
-        return [CONTRACT_TYPES[type as keyof typeof CONTRACT_TYPES], value, ...share(value)];
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('Actifs'), value: String(rows.filter((c) => c.status === 'ACTIVE').length) },
+    { label: ctx.tx('Période d’essai'), value: String(rows.filter(inTrial).length) },
+    { label: ctx.tx('Fins de CDD / Stage (90j)'), value: String(rows.filter((c) => expiringSoon(c)).length), sub: ctx.tx('à anticiper') },
+    { label: ctx.tx('CDI'), value: String(rows.filter((c) => c.type === 'CDI').length) },
+    { label: ctx.tx('CDD'), value: String(rows.filter((c) => c.type === 'CDD').length) },
+    { label: ctx.tx('Stages'), value: String(rows.filter((c) => c.type === 'STAGE').length) },
+  ],
+  charts: (rows) => [
+    {
+      title: 'Répartition par type',
+      figures: Object.entries(CONTRACT_TYPES).map(([type, name]): [string, number, number] => {
+        const value = rows.filter((c) => c.type === type).length;
+        return [name, value, rows.length ? value / rows.length : 0];
       }),
-    ];
-  },
+    },
+  ],
   csv: {
     name: 'contrats',
     columns: [
@@ -122,7 +127,11 @@ const contracts: ResourceSpec = {
   },
   alerts: (c) => (expiringSoon(c) ? [tx('Ce contrat expire dans moins de 90 jours.')] : []),
   files: (c) => (c.documentFileId ? [{ key: 'contract', label: 'Contrat signé', name: 'contrat-signe', fileId: c.documentFileId }] : []),
-  filter: { value: (c) => c.status, options: CONTRACT_STATUS },
+  filter: {
+    value: (c) => [String(c.type), inTrial(c) ? 'TRIAL' : ''],
+    options: { CDI: 'CDI', CDD: 'CDD', STAGE: 'Stage', TRIAL: 'Essai' },
+    all: 'Tous',
+  },
   detail: [
     ['Salarié', (c, ctx) => ctx.nameOf(c.employeeId)],
     ['Type de contrat', (c) => label(CONTRACT_TYPES, c.type)],
@@ -313,6 +322,13 @@ const employeeRelated: Related[] = [
 const employees: ResourceSpec = {
   key: 'employees',
   title: 'Employés',
+  note: 'Gérez votre personnel : identités, contrats, dépendants et cycle de vie.',
+  kpis: (rows, ctx) => [
+    { label: ctx.tx('Tous'), value: String(rows.length) },
+    { label: ctx.tx('Actifs'), value: String(rows.filter((e) => e.status === 'ACTIVE').length) },
+    { label: ctx.tx('En congé'), value: String(rows.filter((e) => e.status === 'ON_LEAVE').length) },
+    { label: ctx.tx('Suspendus'), value: String(rows.filter((e) => e.status === 'SUSPENDED').length) },
+  ],
   permission: ['hrm:employee:read', 'hrm:employee:create', 'hrm:recruitment:create'],
   list: (ctx) => (ctx.can('hrm:employee:read') ? `${API}/employees` : null),
   item: (id) => `${API}/employees/${enc(id)}/profile`,

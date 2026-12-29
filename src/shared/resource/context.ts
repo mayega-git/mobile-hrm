@@ -16,6 +16,7 @@ export function useCtx(): Ctx {
     [permissions],
   );
   const { data } = useResource<Row[]>(can('hrm:employee:read') ? '/api/hrm/employees' : null);
+  const agencies = useResource<Row[]>(can('hrm:budget:read') ? '/api/agencies' : null).data;
   const actorId = session?.user.actorId;
   const organizationId = session?.workspace?.organizationId;
 
@@ -23,7 +24,12 @@ export function useCtx(): Ctx {
     const employees = Array.isArray(data) ? data : [];
     const label = (e: Row) => String(e.actorDisplayName ?? e.matricule ?? e.id);
     const names = new Map(employees.map((e) => [e.id, label(e)]));
+    const agencyName = (id: string) => {
+      const agency = (Array.isArray(agencies) ? agencies : []).find((a) => a.id === id);
+      return String(agency?.name ?? agency?.shortName ?? agency?.code ?? tx('Agence'));
+    };
     return {
+      agencyName,
       tx,
       can,
       employees,
@@ -33,5 +39,5 @@ export function useCtx(): Ctx {
       actorId,
       organizationId,
     };
-  }, [data, can, actorId, organizationId, tx]);
+  }, [data, agencies, can, actorId, organizationId, tx]);
 }

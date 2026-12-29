@@ -50,6 +50,7 @@ export function weightedScore(objectives: Row[]): number | null {
 const skills: ResourceSpec = {
   key: 'skills',
   title: 'Compétences',
+  note: 'Référentiel, cartographie et plans de développement.',
   permission: 'hrm:skill:read',
   list: () => `${API}/skills`,
   item: (id) => `${API}/skills/${enc(id)}`,
@@ -60,10 +61,10 @@ const skills: ResourceSpec = {
     const experts = marks.filter((m) => Number(m.niveauActuel) >= 5);
     const evaluated = list.filter((s) => of(s.id).length > 0).sort((a, b) => of(b.id).length - of(a.id).length);
     return [
-      ['Compétences suivies', list.length],
-      ['Évaluations', marks.length],
+      ['Compétences', list.length],
+      ['Évaluées', marks.length],
       ['Compétences rares', list.filter((s) => experts.filter((m) => m.skillId === s.id).length < 3).length],
-      ['Niveau moyen', average(marks, 'niveauActuel')],
+      ['Score moyen', average(marks, 'niveauActuel')],
       ...evaluated.slice(0, 8).map((s): [string, string, number] => {
         const level = average(of(s.id), 'niveauActuel');
         const gap = Math.round((level - average(of(s.id), 'niveauAttendu')) * 10) / 10;
@@ -432,6 +433,7 @@ const enrollmentActions: Action[] = [
 const trainings: ResourceSpec = {
   key: 'trainings',
   title: 'Formations',
+  note: 'Catalogue de formations et suivi des inscriptions.',
   permission: 'hrm:training:read',
   links: [['Demandes en attente', 'training-requests', trainingManage]],
   list: () => `${API}/trainings`,
@@ -440,14 +442,18 @@ const trainings: ResourceSpec = {
   rowSubtitle: (t) =>
     [t.organisme, t.lieu, `${day(t.dateDebut)} → ${day(t.dateFin)}`, t.nbPlaces ? `${t.nbPlaces} places` : '', t.cout ? money(t.cout) : ''].filter(Boolean).join(' · '),
   badge: (t) => label(TRAINING_STATUS, t.status),
-  filter: { value: (t) => t.status, options: TRAINING_STATUS },
-  summary: (rows) => {
-    const count = (status: string) => rows.filter((r) => r.status === status).length;
+  filter: {
+    value: (t) => t.status,
+    options: { PLANNED: 'Planifiées', IN_PROGRESS: 'En cours', COMPLETED: 'Terminées', CANCELLED: 'Annulées' },
+    all: 'Toutes',
+  },
+  kpis: (rows, ctx) => {
+    const of = (status: string) => rows.filter((r) => r.status === status).length;
     return [
-      ['Formations actives', count('PLANNED') + count('IN_PROGRESS')],
-      ['En cours', count('IN_PROGRESS')],
-      ['Terminées', count('COMPLETED')],
-      ['Budget engagé', money(rows.reduce((sum, r) => sum + (r.status === 'CANCELLED' ? 0 : Number(r.cout ?? 0)), 0))],
+      { label: ctx.tx('Formations actives'), value: String(of('PLANNED') + of('IN_PROGRESS')), sub: ctx.tx('Planifiées + en cours') },
+      { label: ctx.tx('En cours'), value: String(of('IN_PROGRESS')) },
+      { label: ctx.tx('Complétées'), value: String(of('COMPLETED')) },
+      { label: ctx.tx('Budget (XAF)'), value: money(rows.reduce((sum, r) => sum + (r.status === 'CANCELLED' ? 0 : Number(r.cout ?? 0)), 0)), sub: ctx.tx('Sessions actives & terminées') },
     ];
   },
   detail: [
@@ -522,14 +528,15 @@ const budgetAmount = (key: 'engage' | 'realiser', name: string): Action =>
 
 const budgets: ResourceSpec = {
   key: 'training-budgets',
-  title: 'Budget formation',
+  title: 'Budget de formation',
+  note: 'Allocation, consommation et reste à dépenser.',
   permission: 'hrm:budget:read',
   period: 'year',
   periodParam: 'annee',
   list: () => `${API}/training-budgets`,
   rowTitle: (b) => `Exercice ${b.annee}`,
-  rowSubtitle: (b) =>
-    `${b.agencyId ? `Agence ${String(b.agencyId).slice(0, 8)}` : 'Organisation'} · alloué ${money(b.montantAlloue)} · engagé ${money(b.montantEngage)} · réalisé ${money(b.montantRealise)} · disponible ${money(available(b))}`,
+  rowSubtitle: (b, ctx) =>
+    `${b.agencyId ? ctx.agencyName(String(b.agencyId)) : 'Organisation'} · alloué ${money(b.montantAlloue)} · engagé ${money(b.montantEngage)} · réalisé ${money(b.montantRealise)} · disponible ${money(available(b))}`,
   progress: (b) => (Number(b.montantAlloue) > 0 ? 1 - available(b) / Number(b.montantAlloue) : undefined),
   summary: (rows) => {
     const total = (key: string) => rows.reduce((sum, b) => sum + Number(b[key] ?? 0), 0);

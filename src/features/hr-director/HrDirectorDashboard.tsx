@@ -85,7 +85,7 @@ export function HrDirectorPilotageView({ slug = 'hr-director' }: { slug?: 'hr-ad
         contentContainerStyle={resourceStyles.scroll}
         refreshControl={<RefreshControl refreshing={false} onRefresh={resource.reload} tintColor={colors.primary} />}>
         {can('hrm:employee:create') ? (
-          <PrimaryButton label="Nouvel employé" onPress={() => go('/r/employees')} />
+          <PrimaryButton label="Nouvel employé" onPress={() => go('/r/employees?new=1')} />
         ) : null}
         <Status resource={resource} />
         {data ? <Blocks data={data} can={can} go={go} tab={tab} setTab={setTab} /> : null}
@@ -126,7 +126,7 @@ function Blocks({
         <View style={styles.heroRow}>
           <Metric label="Masse salariale" value={`${decimal(hero.masseSalariale.value / 1_000_000)}M`} hint={`XAF · ${hero.masseSalariale.month}`} />
           <Metric label="Taux d’absentéisme" value={`${decimal(hero.absenteism.pct)} %`} hint="sur 30 derniers jours" />
-          <Metric label="Engagement" value={String(hero.engagement.score)} hint="sur 100" />
+          <Metric label="Engagement" value={String(hero.engagement.score)} hint="eNPS · sondage Q1" />
         </View>
       </HeroDarkCard>
 
@@ -145,6 +145,30 @@ function Blocks({
           ))}
         </>
       ) : null}
+
+      <Heading title="Évolution de l’effectif" hint="12 derniers mois" />
+      <WhiteCard style={resourceStyles.gap}>
+        <View style={styles.chart} accessibilityLabel={evolution.series.map((p) => `${p.label} ${p.value}`).join(', ')}>
+          {evolution.series.map((point, index) => (
+            <View key={`${point.label}-${index}`} style={styles.column}>
+              <View style={[styles.bar, { height: 4 + (point.value / peak) * 72 }]} />
+              <Text style={styles.axis}>{point.label.slice(0, 1).toUpperCase()}</Text>
+            </View>
+          ))}
+        </View>
+        <Text style={resourceStyles.muted}>
+          +{evolution.entries} entrées · Turnover {decimal(evolution.turnoverPct)} % · Croissance nette {signed(evolution.growthPct)} %
+        </Text>
+      </WhiteCard>
+
+      <Heading title="Répartition par département" />
+      <WhiteCard style={resourceStyles.gap}>
+        {departments.items.length === 0 ? <Text style={resourceStyles.muted}>Aucun département renseigné</Text> : null}
+        {departments.items.map((d) => (
+          <Fact key={d.code} label={d.code} value={d.count} />
+        ))}
+        <Fact label="Total" value={departments.total} />
+      </WhiteCard>
 
       <Heading title="À traiter" hint="Approbations et demandes en attente" />
       <PillTabs
@@ -179,30 +203,6 @@ function Blocks({
           onPress={() => go(`/r/${item.kind === 'training' ? 'trainings' : 'recruitment'}/${encodeURIComponent(item.id)}`)}
         />
       ))}
-
-      <Heading title="Évolution de l’effectif" hint="12 derniers mois" />
-      <WhiteCard style={resourceStyles.gap}>
-        <View style={styles.chart} accessibilityLabel={evolution.series.map((p) => `${p.label} ${p.value}`).join(', ')}>
-          {evolution.series.map((point, index) => (
-            <View key={`${point.label}-${index}`} style={styles.column}>
-              <View style={[styles.bar, { height: 4 + (point.value / peak) * 72 }]} />
-              <Text style={styles.axis}>{point.label.slice(0, 1).toUpperCase()}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={resourceStyles.muted}>
-          +{evolution.entries} entrées · Turnover {decimal(evolution.turnoverPct)} % · Croissance nette {signed(evolution.growthPct)} %
-        </Text>
-      </WhiteCard>
-
-      <Heading title="Répartition par département" />
-      <WhiteCard style={resourceStyles.gap}>
-        {departments.items.length === 0 ? <Text style={resourceStyles.muted}>Aucun département renseigné</Text> : null}
-        {departments.items.slice(0, 6).map((d) => (
-          <Fact key={d.code} label={d.code} value={d.count} />
-        ))}
-        <Fact label="Total" value={departments.total} />
-      </WhiteCard>
 
       <Heading title="Pipeline de recrutement" />
       <WhiteCard style={resourceStyles.gap}>

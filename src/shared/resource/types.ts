@@ -8,6 +8,8 @@ export type Row = Record<string, any>;
 export type Body = Record<string, unknown>;
 
 export type Ctx = {
+  /** Name of an agency of the organisation, never its identifier. */
+  agencyName: (id: string) => string;
   can: (permission?: string | readonly string[]) => boolean;
   employees: Row[];
   employeeOptions: Option[];

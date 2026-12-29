@@ -11,6 +11,7 @@ const percent = (value: unknown) => `${(Number(value ?? 0) * 100).toLocaleString
 const dashboard = (key: string, title: string): ResourceSpec => ({
   key,
   title,
+  note: key === 'kpi' ? 'Suivi des indicateurs clés de performance des Ressources Humaines' : 'Tableau de bord analytique de l\'organisation',
   permission: 'hrm:kpi:read',
   list: () => `${API}/kpi`,
   rows: latestFirst,
@@ -36,7 +37,7 @@ const dashboard = (key: string, title: string): ResourceSpec => ({
     ['Saisi le', (s) => day(s.createdAt)],
   ],
   create: {
-    label: 'Nouveau relevé',
+    label: 'Nouveau snapshot',
     permission: 'hrm:kpi:create',
     fields: () => [
       req('periode', 'Période (AAAA-MM)', { type: 'month', initial: new Date().toISOString().slice(0, 7) }),
@@ -51,4 +52,4 @@ const dashboard = (key: string, title: string): ResourceSpec => ({
   },
 });
 
-export const ANALYTICS: ResourceSpec[] = [dashboard('analytics', 'Analytics des Ressources Humaines'), dashboard('kpi', 'Indicateurs')];
+export const ANALYTICS: ResourceSpec[] = [dashboard('analytics', 'Analytics des Ressources Humaines'), dashboard('kpi', 'Indicateurs des Ressources Humaines')];
