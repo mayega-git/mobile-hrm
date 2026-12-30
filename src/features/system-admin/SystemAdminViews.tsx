@@ -7,6 +7,7 @@ import { EmployeeInviteModal } from '@/features/admin/components/EmployeeInviteM
 import { useSession } from '@/features/auth';
 import { useActorHeaderActions } from '@/shared/hooks/use-actor-header-actions';
 import { AccountFooter, SpaceSwitch } from '@/shared/resource/account';
+import { useWebMessages } from '@/shared/i18n/useWebMessages';
 import { useTx } from '@/shared/i18n/tx';
 import { publicEnv } from '@/shared/lib/env';
 import { getRoleDisplayLabel } from '@/shared/lib/roles';
@@ -63,6 +64,19 @@ function Failure({ blocks }: { blocks: AdminBlock[] }) {
       <PrimaryButton variant="outline" label={tx('Réessayer')} onPress={() => void refresh()} />
     </>
   );
+}
+
+/** Title and description of a management function, as the web assignment page words them. */
+function useFunctionText() {
+  const say = useWebMessages('admin');
+  return (role: { code: string; name: string }) => {
+    const at = (part: 'title' | 'description', fallback: string) => {
+      const key = `roleAssignments.functions.${role.code}.${part}`;
+      const text = say(key);
+      return text.endsWith(key) ? fallback : text;
+    };
+    return { title: at('title', role.name), description: at('description', '') };
+  };
 }
 
 function AuditRows({ limit }: { limit?: number }) {
@@ -286,6 +300,7 @@ export function SystemAdminAccountsView() {
 export function SystemAdminRolesView() {
   const { roleAssignments, provisionDefaultRoles, loading, failed } = useAdminData();
   const tx = useTx();
+  const functionText = useFunctionText();
   const [shown, setShown] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -307,8 +322,8 @@ export function SystemAdminRolesView() {
       {!loading.includes('roles') && !failed.includes('roles') && roleAssignments.length === 0 ? <Text style={styles.sub}>{tx('Aucun rôle disponible')}</Text> : null}
       {roleAssignments.map((r) => (
         <WhiteCard key={r.roleId}>
-          <Text style={styles.title}>{tx(r.name)}</Text>
-          <Text style={styles.sub}>{r.description}</Text>
+          <Text style={styles.title}>{functionText(r).title}</Text>
+          <Text style={styles.sub}>{functionText(r).description}</Text>
           {!r.multiple && r.holders.length > 1 ? (
             <Text style={styles.errorText}>{tx('Conflit : {count} titulaires', { count: r.holders.length })}</Text>
           ) : null}
@@ -335,6 +350,7 @@ export function SystemAdminRolesView() {
 export function SystemAdminRoleView({ roleId }: { roleId: string }) {
   const { roleAssignments, managementAccounts, assignRoleToAccount, revokeRole, loading } = useAdminData();
   const tx = useTx();
+  const functionText = useFunctionText();
   const [message, setMessage] = useState<{ ok: boolean; message: string } | null>(null);
   const [search, setSearch] = useState('');
   const role = roleAssignments.find((r) => r.roleId === roleId);
@@ -345,7 +361,7 @@ export function SystemAdminRoleView({ roleId }: { roleId: string }) {
   };
 
   return (
-    <Page testID="sysadmin-role-screen" title={role?.name ?? 'Rôle'} back>
+    <Page testID="sysadmin-role-screen" title={role ? functionText(role).title : 'Rôle'} back>
       {message ? (
         <Text accessibilityRole={message.ok ? undefined : 'alert'} style={message.ok ? styles.title : styles.errorText}>
           {tx(message.message)}

@@ -148,7 +148,7 @@ async function load(session: MobileSession, baseUrl: string, publish: Publish): 
         roleId: String(f.roleId),
         code: String(f.code),
         name: String(f.roleName ?? f.code),
-        description: String(f.code ?? ''),
+        description: '',
         multiple: Boolean(f.multiple),
         permissions: ((f.permissions as unknown[]) ?? []).map(String),
         holders: ((f.holders as Row[]) ?? []).map((h) => ({
